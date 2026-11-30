@@ -1,91 +1,97 @@
-@php
-    $statusOf = function ($review): array {
-        if ($review->is_published) {
-            return ['label' => 'Published', 'class' => 'text-success'];
-        }
-
-        if ($review->moderated_at) {
-            return ['label' => 'Reviewed privately', 'class' => 'text-text-muted'];
-        }
-
-        return ['label' => 'Awaiting review', 'class' => 'text-warning'];
-    };
-@endphp
-
 <x-admin-layout>
     <x-slot name="header">Guest feedback</x-slot>
 
-    <x-admin.page-header
-        title="Guest feedback"
-    >
-        <x-slot:actions>
-            <x-admin.button variant="secondary" :href="route('admin.reviews.index')">Refresh list</x-admin.button>
-        </x-slot:actions>
-    </x-admin.page-header>
+    <x-admin.page-header title="Guest feedback" />
+
+    <nav aria-label="Feedback status" class="mb-5 flex flex-wrap gap-2">
+        @foreach ($statuses as $key => $label)
+            <a href="{{ route('admin.reviews.index', $key === 'all' ? [] : ['status' => $key]) }}"
+               @if ($status === $key) aria-current="page" @endif
+               @class([
+                   'inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold',
+                   'border-primary bg-primary-light text-primary' => $status === $key,
+                   'border-border bg-surface text-text hover:bg-muted' => $status !== $key,
+               ])>{{ $label }}</a>
+        @endforeach
+    </nav>
 
     @if ($reviews->isEmpty())
         <div class="rounded-xl border border-border bg-surface">
             <x-admin.empty
                 icon="reviews"
-                title="No guest reviews yet"
-                description="Reviews appear here after a guest stays and the review invitation goes out. Nothing needs moderating until then."
+                :title="$status === 'all' ? 'No guest reviews yet' : 'No reviews in this view'"
+                :description="$status === 'all' ? 'Guest reviews will appear here after completed stays.' : null"
             />
         </div>
     @else
         <div class="space-y-4">
             @foreach ($reviews as $review)
-                @php($status = $statusOf($review))
+                @php
+                    $reviewStatus = match (true) {
+                        $review->public_consent === false => 'Private',
+                        $review->is_published => 'Published',
+                        $review->moderated_at !== null => 'Unpublished',
+                        default => 'Awaiting review',
+                    };
+                    $public = $reviewStatus === 'Published';
+                    $reasonKey = 'reason.'.$review->id;
+                    $reasonId = 'moderation-reason-'.$review->id;
+                    $stay = $review->reservation?->facility?->name ?: $review->stay_label;
+                @endphp
 
                 <x-admin.panel
                     :title="$review->user?->name ?? 'Guest'"
                     :badge="$review->rating.' / 5'"
-                    :description="$review->reservation?->facility?->name.' · '.($review->public_consent === false ? 'Private feedback — do not publish' : 'Guest allowed public sharing')"
+                    :description="implode(' · ', array_filter([$stay, $review->created_at?->format('M j, Y')]))"
                 >
                     <x-slot:actions>
-                        <span class="text-sm font-semibold {{ $status['class'] }}">{{ $status['label'] }}</span>
+                        <span @class([
+                            'rounded-full px-2.5 py-1 text-xs font-semibold',
+                            'bg-primary-light text-primary' => $public,
+                            'bg-muted text-text' => ! $public,
+                        ])>{{ $reviewStatus }}</span>
                     </x-slot:actions>
 
-                    <p class="max-w-[70ch] whitespace-pre-wrap text-sm text-text">{{ $review->body ?: 'Rating only; no written comment.' }}</p>
+                    <p class="max-w-[75ch] whitespace-pre-wrap break-words text-sm leading-relaxed text-text">{{ $review->body ?: 'Rating only. No written comment.' }}</p>
 
-                    <form method="POST" action="{{ route('admin.reviews.update', $review) }}" class="mt-4 border-t border-border pt-4">
-                        @csrf
-                        @method('PATCH')
+                    @if ($review->is_published)
+                        <details class="mt-3 border-t border-border pt-1" @if ($errors->has($reasonKey)) open @endif>
+                            <summary class="w-fit cursor-pointer py-2.5 text-sm font-semibold text-primary">Unpublish review</summary>
+                            <form method="POST" action="{{ route('admin.reviews.update', $review) }}" class="max-w-xl pb-1">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="action" value="unpublish">
+                                <label for="{{ $reasonId }}" class="admin-label">Moderation note</label>
+                                <textarea id="{{ $reasonId }}" name="reason" rows="2" maxlength="500" required
+                                          aria-describedby="{{ $reasonId }}-help @error($reasonKey) {{ $reasonId }}-error @enderror"
+                                          @error($reasonKey) aria-invalid="true" @enderror
+                                          class="admin-input mt-1">{{ $errors->has($reasonKey) ? old('reason') : '' }}</textarea>
+                                <p id="{{ $reasonId }}-help" class="admin-help">Staff only. Give the privacy, spam, or abuse reason for removing this review.</p>
+                                @error($reasonKey)
+                                    <p id="{{ $reasonId }}-error" class="mt-1 text-sm text-danger">{{ $message }}</p>
+                                @enderror
+                                <x-admin.button type="submit" variant="danger" size="sm" class="mt-3">Confirm unpublish</x-admin.button>
+                            </form>
+                        </details>
+                    @elseif ($review->public_consent !== false)
+                        @if ($review->moderation_reason)
+                            <p class="mt-3 break-words text-sm text-text-muted"><span class="font-semibold">Previous moderation note.</span> {{ $review->moderation_reason }}</p>
+                        @endif
 
-                        <label for="reason-{{ $review->id }}" class="admin-label">
-                            Moderation note
-                            <span class="text-text-muted">(required to unpublish)</span>
-                        </label>
-                        <textarea
-                            id="reason-{{ $review->id }}"
-                            name="reason"
-                            rows="2"
-                            maxlength="500"
-                            aria-describedby="review-reason-error-{{ $review->id }}"
-                            @error("reason.{$review->id}") aria-invalid="true" @enderror
-                            class="admin-input mt-1"
-                        >{{ $review->moderation_reason }}</textarea>
-                        <p class="admin-help">Staff-only. The guest never sees this note.</p>
-                        @error("reason.{$review->id}")
-                            <p id="review-reason-error-{{ $review->id }}" role="alert" class="admin-help text-danger">{{ $message }}</p>
-                        @enderror
-
-                        <div class="mt-4 flex flex-wrap items-center gap-2">
-                            @if ($review->public_consent !== false)
-                                <x-admin.button type="submit" name="action" value="publish" size="sm">Publish to the public site</x-admin.button>
-                            @endif
-
-                            @if ($review->is_published)
-                                <x-admin.button type="submit" name="action" value="unpublish" variant="danger" size="sm">Unpublish with reason</x-admin.button>
-                            @endif
-                        </div>
-                    </form>
+                        <form method="POST" action="{{ route('admin.reviews.update', $review) }}" class="mt-3 border-t border-border pt-3">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="action" value="publish">
+                            <x-admin.button type="submit" size="sm">{{ $review->moderated_at ? 'Republish review' : 'Publish review' }}</x-admin.button>
+                        </form>
+                    @endif
                 </x-admin.panel>
             @endforeach
         </div>
 
         @if ($reviews->hasPages())
             <div class="mt-6">
-                {{ $reviews->withQueryString()->links() }}
+                {{ $reviews->links() }}
             </div>
         @endif
     @endif

@@ -1,5 +1,5 @@
 @php
-    $hasFilters = request()->anyFilled(['search', 'type', 'status', 'active']);
+    $hasFilters = request()->anyFilled(['search', 'type', 'status', 'listing', 'active']);
 @endphp
 
 @if ($facilities->isEmpty())
@@ -7,7 +7,7 @@
         <x-admin.empty
             icon="facilities"
             title="{{ $hasFilters ? 'No facilities match these filters' : 'No facilities yet' }}"
-            description="{{ $hasFilters ? 'Clear a filter or search by a different name. A facility hidden by the public listing filter is still bookable for existing reservations.' : 'Add the resort rooms, cottages, and function halls here. A facility becomes bookable once it has at least one rate.' }}"
+            description="{{ $hasFilters ? 'Clear a filter or try a different facility name.' : 'Add a room, cottage, hall, or package to manage its details and booking setup.' }}"
         >
             <x-slot:action>
                 @unless ($hasFilters)
@@ -17,14 +17,16 @@
         </x-admin.empty>
     </div>
 @else
-    <div class="hidden lg:block">
-        <x-admin.table>
+    <p class="mb-3 text-sm text-text-muted">{{ $facilities->total() }} {{ Str::plural('facility', $facilities->total()) }}</p>
+    <div class="hidden xl:block">
+        <x-admin.table tabindex="0" role="region" aria-label="Facility inventory">
+            <caption class="sr-only">Facilities and operational status</caption>
             <x-admin.table-head>
                 <x-admin.table-cell :isHeader="true">Facility</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Type</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true">Status</x-admin.table-cell>
+                <x-admin.table-cell :isHeader="true">Operational status</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Public listing</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true" numeric>Capacity</x-admin.table-cell>
+                <x-admin.table-cell :isHeader="true" numeric>Maximum guests</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true" numeric>Amenities</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true"><span class="sr-only">Actions</span></x-admin.table-cell>
             </x-admin.table-head>
@@ -54,34 +56,26 @@
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            <x-badge :status="$facility->status" />
+                            <div class="flex flex-col items-start gap-1">
+                                @include('admin.facilities.partials.operational-status')
+                            </div>
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            @if ($facility->is_active)
-                                <span class="text-sm text-text">Listed</span>
-                            @else
-                                <span class="text-sm text-text-muted">Hidden</span>
-                            @endif
+                            @include('admin.facilities.partials.listing-state')
                         </x-admin.table-cell>
 
                         <x-admin.table-cell numeric>
-                            @if ($facility->isCottage() && ! $facility->effectiveMaxCapacity())
-                                <span class="text-text-muted">No limit</span>
-                            @else
-                                {{ $facility->capacity }} <span class="text-text-muted">/ {{ $facility->effectiveMaxCapacity() }}</span>
-                            @endif
+                            {{ $facility->effectiveMaxCapacity() ?? 'No fixed limit' }}
                         </x-admin.table-cell>
 
                         <x-admin.table-cell numeric>
-                            {{ $facility->amenities->count() }}
+                            {{ $facility->amenities_count }}
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            <a href="{{ route('admin.facilities.show', $facility) }}" class="rounded font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                Open
-                            </a>
-                            <a href="{{ route('admin.facilities.edit', $facility) }}" class="ml-3 rounded font-semibold text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+
+                            <a href="{{ route('admin.facilities.edit', $facility) }}" aria-label="Edit {{ $facility->name }}" class="rounded font-semibold text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                                 Edit
                             </a>
                         </x-admin.table-cell>
@@ -91,10 +85,10 @@
         </x-admin.table>
     </div>
 
-    <ul class="space-y-3 lg:hidden">
+    <ul class="space-y-3 xl:hidden">
         @foreach ($facilities as $facility)
             <li class="rounded-xl border border-border bg-surface p-4">
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
                         @if ($facility->galleryImages->first())
                             <img src="{{ $facility->galleryImages->first()->url() }}" alt="" class="h-12 w-16 shrink-0 rounded-lg object-cover" loading="lazy">
@@ -104,35 +98,32 @@
                             </span>
                         @endif
                         <div class="min-w-0">
-                            <a href="{{ route('admin.facilities.show', $facility) }}" class="block truncate font-semibold text-text hover:text-primary">
+                            <a href="{{ route('admin.facilities.show', $facility) }}" class="block break-words font-semibold text-primary hover:underline">
                                 {{ $facility->name }}
                             </a>
                             <p class="truncate text-sm text-text-muted">{{ $facility->facilityType->name }}</p>
                         </div>
                     </div>
-                    <x-badge :status="$facility->status" />
+                    <div class="flex flex-wrap gap-1">
+                        @include('admin.facilities.partials.operational-status')
+                    </div>
                 </div>
 
                 <dl class="mt-3 space-y-1.5 text-sm">
                     <div class="flex items-baseline justify-between gap-3">
-                        <dt class="text-xs text-text-muted">Capacity</dt>
+                        <dt class="text-xs text-text-muted">Maximum guests</dt>
                         <dd class="text-right tabular-nums text-text">
-                            @if ($facility->isCottage() && ! $facility->effectiveMaxCapacity())
-                                No limit
-                            @else
-                                {{ $facility->capacity }} / {{ $facility->effectiveMaxCapacity() }}
-                            @endif
+                            {{ $facility->effectiveMaxCapacity() ?? 'No fixed limit' }}
                         </dd>
                     </div>
                     <div class="flex items-baseline justify-between gap-3">
                         <dt class="text-xs text-text-muted">Public listing</dt>
-                        <dd class="text-right text-text">{{ $facility->is_active ? 'Listed' : 'Hidden' }}</dd>
+                        <dd class="text-right text-text">@include('admin.facilities.partials.listing-state')</dd>
                     </div>
                 </dl>
 
-                <div class="mt-4 flex items-center gap-2 border-t border-border pt-3">
-                    <x-admin.button variant="secondary" size="sm" :href="route('admin.facilities.show', $facility)" class="flex-1">Open</x-admin.button>
-                    <x-admin.button variant="ghost" size="sm" :href="route('admin.facilities.edit', $facility)" class="flex-1">Edit</x-admin.button>
+                <div class="mt-4 flex justify-end border-t border-border pt-3">
+                    <x-admin.button variant="ghost" :href="route('admin.facilities.edit', $facility)" aria-label="Edit {{ $facility->name }}">Edit</x-admin.button>
                 </div>
             </li>
         @endforeach

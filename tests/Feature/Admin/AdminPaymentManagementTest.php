@@ -184,6 +184,25 @@ class AdminPaymentManagementTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $payments->count());
     }
 
+    public function test_overdue_queue_can_be_searched_by_transfer_reference(): void
+    {
+        $old = $this->createPayment([
+            'source' => 'customer_deposit',
+            'reference_number' => 'QUEUEREF-OLD',
+            'created_at' => now()->subHours((int) config('payments.review_hours') + 1),
+        ]);
+        $recent = $this->createPayment([
+            'source' => 'customer_deposit',
+            'reference_number' => 'QUEUEREF-NEW',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.payments.index', ['status' => 'overdue', 'search' => 'QUEUEREF']))
+            ->assertOk()
+            ->assertSee(route('admin.payments.show', $old), false)
+            ->assertDontSee(route('admin.payments.show', $recent), false);
+    }
+
     public function test_listing_pagination_works(): void
     {
         $response = $this->actingAs($this->admin)->get(route('admin.payments.index'));
@@ -398,13 +417,13 @@ class AdminPaymentManagementTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.payments.show', $fresh))
             ->assertOk()
-            ->assertDontSee('reconcile this transfer now');
+            ->assertDontSee('Overdue review');
 
         $this->actingAs($this->admin)
             ->get(route('admin.payments.show', $late))
             ->assertOk()
-            ->assertSee('reconcile this transfer now')
-            ->assertSee('waiting longer than '.config('payments.review_hours').' hours');
+            ->assertSeeInOrder(['Overdue review', 'Payment actions', 'Balance summary', 'Proof of payment'])
+            ->assertSee('waiting at least '.config('payments.review_hours').' hours');
     }
 
     /**

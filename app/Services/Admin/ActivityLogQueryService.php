@@ -22,6 +22,12 @@ class ActivityLogQueryService
             ->with(['causer', 'subject'])
             ->tap(fn (Builder $builder) => $this->constrainToStaffActions($builder));
 
+        if ($request->filled('search')) {
+            $keyword = mb_strtolower((string) $request->input('search'));
+            $pattern = strtr($keyword, ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $query->whereRaw("LOWER(description) LIKE ? ESCAPE '!'", ['%'.$pattern.'%']);
+        }
+
         if ($request->filled('staff_id')) {
             $query->where('causer_type', (new User)->getMorphClass())
                 ->where('causer_id', $request->integer('staff_id'));
@@ -95,5 +101,9 @@ class ActivityLogQueryService
         }
 
         $query->whereIn('event', $actionType->events());
+
+        if ($actionType === ActivityActionType::Update) {
+            $query->whereNot(fn (Builder $approval) => $this->constrainToActionType($approval, ActivityActionType::Approve));
+        }
     }
 }

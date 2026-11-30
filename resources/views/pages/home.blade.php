@@ -4,7 +4,7 @@
         $dayUse = config('resort.stay.day_use_hours');
         $nightUse = config('resort.stay.night_use_hours');
         $overnight = config('resort.stay.overnight_hours');
-        $hero = asset('images/hero-aerial.jpg');
+        $hero = asset('images/hero-aerial.webp');
         $mapsQuery = rawurlencode(config('resort.maps_query'));
     @endphp
 
@@ -61,7 +61,7 @@
             <div class="grid gap-5 lg:grid-cols-[1.15fr_.85fr]">
                 <a href="{{ route('rooms') }}" class="group relative min-h-[28rem] overflow-hidden rounded-2xl bg-primary text-white" x-reveal>
                     <img
-                        src="{{ asset('images/rooms-and-cottages.jpg') }}"
+                        src="{{ asset('images/rooms-and-cottages.webp') }}"
                         alt="Wooden guest cottages at Villa Mercedes with peaked roofs along a garden path"
                         loading="lazy"
                         decoding="async"
@@ -79,7 +79,7 @@
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
                     <a href="{{ route('halls') }}" class="group grid grid-cols-[6.75rem_minmax(0,1fr)] gap-4 border-t border-border py-4 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[7.5rem_minmax(0,1fr)]" x-reveal style="--reveal-delay: 100ms">
                         <img
-                            src="{{ asset('images/event-hosting.jpg') }}"
+                            src="{{ asset('images/event-hosting.webp') }}"
                             alt="Banquet hall at Villa Mercedes with pink table linens, gold chairs, and a red carpet aisle"
                             loading="lazy"
                             decoding="async"
@@ -95,7 +95,7 @@
 
                     <a href="{{ route('packages') }}" class="group grid grid-cols-[6.75rem_minmax(0,1fr)] gap-4 border-t border-border py-4 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[7.5rem_minmax(0,1fr)]" x-reveal style="--reveal-delay: 200ms">
                         <img
-                            src="{{ asset('images/resort-package.jpg') }}"
+                            src="{{ asset('images/resort-package.webp') }}"
                             alt="Pool and grounds at Villa Mercedes with a slide, rock waterfall, and poolside pavilion"
                             loading="lazy"
                             decoding="async"
@@ -194,7 +194,7 @@
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
                 <div class="relative pb-8">
                     <img
-                        src="{{ asset('images/mission-entrance.jpg') }}"
+                        src="{{ asset('images/mission-entrance.webp') }}"
                         alt="Villa Mercedes Nature Farm &amp; Resort entrance sign in front of the lodge"
                         loading="lazy"
                         decoding="async"

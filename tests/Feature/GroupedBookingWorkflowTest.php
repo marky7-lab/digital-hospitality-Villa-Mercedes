@@ -184,6 +184,51 @@ class GroupedBookingWorkflowTest extends TestCase
         $this->assertFalse($service->evaluateGroup([array_merge($line, ['swimming_session_id' => $this->session->id])])['all_available']);
     }
 
+    public function test_group_availability_explains_invalid_guest_counts_in_plain_language(): void
+    {
+        $this->postJson(route('customer.grouped-booking.availability'), [
+            'lines' => [[
+                'facility_id' => $this->hall->id,
+                'guest_count' => 'e2',
+                'children_count' => 0,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('lines.0.guest_count')
+            ->assertJsonMissingValidationErrors('lines.0.children_count')
+            ->assertSee('Enter the number of guests as a whole number.')
+            ->assertDontSee('The number of children cannot exceed the total number of guests.');
+    }
+
+    public function test_group_availability_compares_room_and_package_children_to_the_valid_guest_total(): void
+    {
+        $package = Facility::factory()->create([
+            'facility_type_id' => FacilityType::where('slug', FacilityTypeEnum::ResortPackage->value)->firstOrFail()->id,
+        ]);
+
+        $payload = [
+            'lines' => [
+                ['facility_id' => $this->room->id, 'guestCount' => 2, 'children_count' => 3],
+                ['facility_id' => $this->room->id, 'guestCount' => 2, 'children_count' => 1],
+                ['facility_id' => $this->room->id, 'guest_count' => 'e2', 'children_count' => 0],
+                ['facility_id' => $this->hall->id, 'guest_count' => 2, 'children_count' => 3],
+                ['facility_id' => $package->id, 'guest_count' => 2, 'children_count' => 3],
+            ],
+        ];
+
+        foreach ([
+            'customer.grouped-booking.availability' => $this->customer,
+            'customer.grouped-booking.store' => $this->customer,
+            'admin.reservations.walk-in.availability' => $this->admin,
+            'admin.reservations.walk-in.store' => $this->admin,
+        ] as $route => $actor) {
+            $this->actingAs($actor)->postJson(route($route), $payload)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['lines.0.children_count', 'lines.2.guest_count', 'lines.4.children_count'])
+                ->assertJsonMissingValidationErrors(['lines.1.children_count', 'lines.2.children_count', 'lines.3.children_count'])
+                ->assertSee('The number of children cannot exceed the total number of guests.');
+        }
+    }
+
     public function test_customer_can_view_unified_booking_workspace(): void
     {
         $response = $this->actingAs($this->customer)

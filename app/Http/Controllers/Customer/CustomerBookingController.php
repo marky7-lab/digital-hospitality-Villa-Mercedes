@@ -14,6 +14,7 @@ use App\Services\CottageBookingService;
 use App\Services\Customer\CustomerReservationService;
 use App\Services\PricingService;
 use App\Support\BookingDraft;
+use App\Support\GuestInformation;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -249,7 +250,7 @@ class CustomerBookingController extends Controller
             'check_in' => ['required', 'date'],
             'check_out' => ['required', 'date', 'after:check_in'],
             'guestCount' => ['required', 'integer', 'min:1'],
-            'children_count' => ['nullable', 'integer', 'min:0', 'lte:guestCount'],
+            'children_count' => GuestInformation::childCountRules($facility, $request->input('guestCount')),
             'pets_included' => ['nullable', 'boolean'],
             'pax_tier' => ['nullable', 'integer', 'min:1'],
             'early_check_in_hours' => ['nullable', 'integer', 'min:0', 'max:2'],
@@ -263,6 +264,9 @@ class CustomerBookingController extends Controller
             'other_guest_names.*.name' => ['nullable', 'string', 'max:255', new PersonName],
             'other_guest_names.*.valid_id' => ['nullable', 'string', 'max:64'],
             'special_requests' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'guestCount.integer' => 'Enter the number of guests as a whole number.',
+            'children_count.max' => GuestInformation::CHILD_COUNT_EXCEEDS_GUESTS,
         ]);
 
         app(\App\Services\ReservationSchedule::class)->validate($facility, Carbon::parse($validated['check_in']), Carbon::parse($validated['check_out']), (int) ($validated['early_check_in_hours'] ?? 0), (int) ($validated['late_check_out_hours'] ?? 0));

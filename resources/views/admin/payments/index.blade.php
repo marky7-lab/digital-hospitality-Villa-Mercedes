@@ -16,8 +16,9 @@
 
     @if (($overdueReviews ?? 0) > 0)
         <div class="mb-6">
-            <x-admin.notice variant="warning" title="{{ $overdueReviews }} {{ \Illuminate\Support\Str::plural('proof', $overdueReviews) }} waited more than 24 hours">
-                Review these first. The space stays held for the guest until the payment is verified or rejected.
+            <x-admin.notice variant="warning" title="{{ $overdueReviews }} overdue {{ \Illuminate\Support\Str::plural('proof', $overdueReviews) }}" :dismissible="false">
+                <a href="{{ route('admin.payments.index', ['status' => 'overdue']) }}" class="font-semibold text-primary underline">Review overdue proofs</a>
+                <span class="text-text-muted">· Waiting at least {{ config('payments.review_hours') }} hours</span>
             </x-admin.notice>
         </div>
     @endif
@@ -29,15 +30,13 @@
             label="Search payments"
         >
             <label for="search" class="admin-label">Find a payment</label>
-            <p class="admin-help mb-2">Find a group or reservation by booking code, guest name, phone number, or email.</p>
-
-            <div class="flex flex-col gap-3 sm:flex-row">
+            <div class="mt-1 flex flex-col gap-3 sm:flex-row">
                 <input
                     type="search"
                     name="search"
                     id="search"
                     value="{{ request('search') }}"
-                    placeholder="Booking code, guest name, phone, or email"
+                    placeholder="Booking code, transfer reference, or guest details"
                     autocomplete="off"
                     enterkeyhint="search"
                     class="admin-input sm:flex-1"
@@ -50,27 +49,24 @@
                         @foreach (\App\Enums\PaymentStatus::cases() as $status)
                             <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
                         @endforeach
+                        <option value="overdue" @selected(request('status') === 'overdue')>Overdue review</option>
                     </select>
                 </div>
             </div>
+            <noscript><x-admin.button type="submit" size="sm" class="mt-3">Apply filters</x-admin.button></noscript>
 
             <x-slot:more>
-                <section class="group" >
-                    <div class="px-4 py-3 text-sm font-semibold text-text">
-                        <span class="flex items-center gap-2">
-                            <svg class="h-4 w-4 text-primary" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M3 4a1 1 0 011-1h16a1 1 0 01.8 1.6L14 13.333V19a1 1 0 01-1.447.894l-3-1.5A1 1 0 019 17.5v-4.167L3.2 4.6A1 1 0 013 4z" />
-                            </svg>
-                            Narrow by method, space, or dates
-                        </span>
+                <details @if ($hasPaymentSecondaryFilters) open @endif>
+                    <summary class="cursor-pointer py-1 text-sm font-semibold text-primary">
+                        More filters
                         <span
                             class="text-xs font-medium text-text-muted"
                             data-live-filter-hint
                             data-live-filter-hint-fields="method,facility_type,facility_id,date_from,date_until"
-                            data-live-filter-hint-idle="Not applied"
-                            data-live-filter-hint-active="Applied"
-                        >{{ $hasPaymentSecondaryFilters ? 'Applied' : 'Not applied' }}</span>
-                    </div>
+                            data-live-filter-hint-idle="· Method, space, or dates"
+                            data-live-filter-hint-active="· Applied"
+                        >{{ $hasPaymentSecondaryFilters ? '· Applied' : '· Method, space, or dates' }}</span>
+                    </summary>
 
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
@@ -114,7 +110,7 @@
                             </div>
                         </div>
                     </div>
-                </section>
+                </details>
             </x-slot:more>
         </x-admin.filter-form>
 

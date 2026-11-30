@@ -34,10 +34,13 @@
             ['label' => 'Reservations', 'url' => route('admin.reservations.index')],
             ['label' => 'New walk-in'],
         ]"
-    />
+    >
+        <x-slot name="actions">
+            <x-admin.button variant="secondary" :href="route('admin.reservations.walk-in')">Book multiple services</x-admin.button>
+        </x-slot>
+    </x-admin.page-header>
 
     <div
-        class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
         x-data="walkInReservation({
             facilities: {{ \Illuminate\Support\Js::from($walkInFacilities) }},
             facilityId: {{ \Illuminate\Support\Js::from(old('facility_id')) }},
@@ -53,51 +56,80 @@
             checkOut: {{ \Illuminate\Support\Js::from(old('check_out')) }}
         })"
     >
-        {{-- The summary leads on a phone (context before the fields) and becomes
-             the right-hand rail on desktop, so the same markup serves both. --}}
-        <aside class="min-w-0 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-24 lg:self-start" aria-label="Booking summary">
-            <x-admin.panel title="Before you submit">
-                <dl class="space-y-3 text-sm">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Space</dt>
-                        <dd class="mt-0.5 font-medium text-text" x-text="selectedFacility?.name || 'Not selected yet'"></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Stay</dt>
-                        <dd class="mt-0.5 text-text" x-text="stayWindowLabel"></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guests</dt>
-                        <dd class="mt-0.5 text-text">
-                            <span x-text="guestCount"></span> in total
-                            <span x-show="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length > 0" x-cloak>
-                                , with <span x-text="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length"></span> companion
-                                <span x-text="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length === 1 ? '' : 's'"></span> named
-                            </span>
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Approval</dt>
-                        <dd class="mt-0.5 text-text">Approved immediately, and the space is blocked for other bookings right away.</dd>
-                    </div>
-                </dl>
-
-                <p class="mt-4 flex items-start gap-2 rounded-lg bg-muted p-3 text-xs text-text-muted">
-                    <svg class="mt-0.5 h-4 w-4 shrink-0 text-warning" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                    </svg>
-                    Check the space and the dates against what the guest asked for. Correcting an approved walk-in means cancelling it and filing a new booking.
-                </p>
-            </x-admin.panel>
-        </aside>
-
-        <form method="POST" action="{{ route('admin.reservations.store') }}" class="min-w-0 lg:col-start-1 lg:row-start-1">
+        <form method="POST" action="{{ route('admin.reservations.store') }}" class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             @csrf
 
-            <div class="space-y-6">
+            <div class="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
                 <x-admin.panel
-                    title="Guest"
-                    description="Kept on the reservation for the resort's record. It is not stored on your staff account."
+                    title="Space and schedule"
+                    description="Choose a space and enter the requested check-in and check-out times."
+                >
+                    <fieldset>
+                        <legend class="admin-label">Space <span class="text-danger" aria-hidden="true">*</span></legend>
+
+                        <label for="walk-in-facility" class="sr-only">Space</label>
+                        <select id="walk-in-facility" name="facility_id" x-model="facilityId" @change="onFacilityChange()"
+                            class="admin-input mt-1" required @error('facility_id') aria-invalid="true" @enderror>
+                            <option value="">Choose a space</option>
+                            @foreach ($walkInFacilitySections as $section)
+                                <optgroup label="{{ $section['label'] }}">
+                                    @foreach ($section['facilities'] as $facility)
+                                        <option value="{{ $facility->id }}" @selected((string) old('facility_id') === (string) $facility->id)>{{ $facility->name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+
+                        <p class="admin-help" x-show="selectedFacility" x-cloak>
+                            <span class="font-medium text-text" x-text="selectedFacility?.name"></span>
+                            <span x-show="hasCapacityLimit"> accepts up to <span x-text="maxCapacity"></span> guests<span x-show="includedCapacity">, with <span x-text="includedCapacity"></span> included</span>.</span>
+                            <span x-show="! hasCapacityLimit"> has no fixed guest limit, so the guest count is for staff preparation only.</span>
+                        </p>
+                        <p class="admin-help" x-show="! selectedFacility" x-cloak>Select a space to see its capacity.</p>
+
+                        <x-input-error class="mt-1" :messages="$errors->get('facility_id')" />
+                    </fieldset>
+
+                    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <div>
+                            <label for="check_in" class="admin-label">Check-in <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input type="datetime-local" name="check_in" id="check_in" value="{{ old('check_in') }}" required
+                                   x-model="checkIn" aria-required="true" @error('check_in') aria-invalid="true" @enderror class="admin-input mt-1">
+                            <x-input-error class="mt-1" :messages="$errors->get('check_in')" />
+                        </div>
+
+                        <div>
+                            <label for="check_out" class="admin-label">Check-out <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input type="datetime-local" name="check_out" id="check_out" value="{{ old('check_out') }}" required
+                                   x-model="checkOut" :min="checkIn || null" aria-required="true" @error('check_out') aria-invalid="true" @enderror class="admin-input mt-1">
+                            <x-input-error class="mt-1" :messages="$errors->get('check_out')" />
+                        </div>
+
+                        <div>
+                            <label for="guestCount" class="admin-label">Guests <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input type="number" name="guestCount" id="guestCount" min="1" :max="hasCapacityLimit ? maxCapacity : null"
+                                   x-model.number="guestCount" required aria-required="true" @error('guestCount') aria-invalid="true" @enderror class="admin-input mt-1">
+                            <p class="admin-help" x-show="hasCapacityLimit" x-cloak>Maximum <span x-text="maxCapacity"></span> guests for this space.</p>
+                            <x-input-error class="mt-1" :messages="$errors->get('guestCount')" />
+                        </div>
+
+                        <div>
+                            <label for="early_check_in_hours" class="admin-label">Early check-in (hours)</label>
+                            <input type="number" name="early_check_in_hours" id="early_check_in_hours" min="0" max="{{ $maxAdditionalHours }}"
+                                   value="{{ old('early_check_in_hours', 0) }}" class="admin-input mt-1">
+                        </div>
+
+                        <div>
+                            <label for="late_check_out_hours" class="admin-label">Late check-out (hours)</label>
+                            <input type="number" name="late_check_out_hours" id="late_check_out_hours" min="0" max="{{ $maxAdditionalHours }}"
+                                   value="{{ old('late_check_out_hours', 0) }}" class="admin-input mt-1">
+                        </div>
+                    </div>
+                </x-admin.panel>
+
+                <x-admin.panel
+                    title="Lead guest"
+                    description="Enter the details of the person responsible for the reservation."
                 >
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
@@ -167,83 +199,6 @@
                 </x-admin.panel>
 
                 <x-admin.panel
-                    title="Stay"
-                    description="Pick the space first, then the times. The space name and its guest limit follow your choice."
-                >
-                    <fieldset>
-                        <legend class="admin-label">Space <span class="text-danger" aria-hidden="true">*</span></legend>
-                        <p class="admin-help mb-3">Choose one option. The space you pick is held as soon as this reservation is created.</p>
-
-                        <input type="hidden" name="facility_id" :value="facilityId">
-
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            @foreach ($walkInFacilitySections as $section)
-                                <div>
-                                    <label for="facility_{{ $section['slug'] }}" class="admin-label">{{ $section['label'] }}</label>
-                                    <select
-                                        id="facility_{{ $section['slug'] }}"
-                                        x-model="selections.{{ $section['slug'] }}"
-                                        @change="selectFacility('{{ $section['slug'] }}', $event.target.value)"
-                                        class="admin-input mt-1"
-                                        :class="facilityId && selections.{{ $section['slug'] }} === String(facilityId) ? 'border-primary ring-1 ring-primary' : ''"
-                                    >
-                                        <option value="">{{ $section['placeholder'] }}</option>
-                                        @foreach ($section['facilities'] as $facility)
-                                            <option value="{{ $facility->id }}">{{ $facility->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            @endforeach
-                        </div>
-
-                        <p class="admin-help" x-show="selectedFacility" x-cloak>
-                            <span class="font-medium text-text" x-text="selectedFacility?.name"></span>
-                            <span x-show="hasCapacityLimit"> accepts up to <span x-text="maxCapacity"></span> guests<span x-show="includedCapacity">, with <span x-text="includedCapacity"></span> included</span>.</span>
-                            <span x-show="! hasCapacityLimit"> has no fixed guest limit, so the guest count is for staff preparation only.</span>
-                        </p>
-                        <p class="admin-help" x-show="! selectedFacility" x-cloak>No space selected yet.</p>
-
-                        <x-input-error class="mt-1" :messages="$errors->get('facility_id')" />
-                    </fieldset>
-
-                    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <div>
-                            <label for="check_in" class="admin-label">Check-in <span class="text-danger" aria-hidden="true">*</span></label>
-                            <input type="datetime-local" name="check_in" id="check_in" value="{{ old('check_in') }}" required
-                                   x-model="checkIn" aria-required="true" @error('check_in') aria-invalid="true" @enderror class="admin-input mt-1">
-                            <x-input-error class="mt-1" :messages="$errors->get('check_in')" />
-                        </div>
-
-                        <div>
-                            <label for="check_out" class="admin-label">Check-out <span class="text-danger" aria-hidden="true">*</span></label>
-                            <input type="datetime-local" name="check_out" id="check_out" value="{{ old('check_out') }}" required
-                                   x-model="checkOut" aria-required="true" @error('check_out') aria-invalid="true" @enderror class="admin-input mt-1">
-                            <x-input-error class="mt-1" :messages="$errors->get('check_out')" />
-                        </div>
-
-                        <div>
-                            <label for="guestCount" class="admin-label">Guests <span class="text-danger" aria-hidden="true">*</span></label>
-                            <input type="number" name="guestCount" id="guestCount" min="1" :max="hasCapacityLimit ? maxCapacity : null"
-                                   x-model.number="guestCount" required aria-required="true" @error('guestCount') aria-invalid="true" @enderror class="admin-input mt-1">
-                            <p class="admin-help" x-show="hasCapacityLimit" x-cloak>Maximum <span x-text="maxCapacity"></span> guests for this space.</p>
-                            <x-input-error class="mt-1" :messages="$errors->get('guestCount')" />
-                        </div>
-
-                        <div>
-                            <label for="early_check_in_hours" class="admin-label">Early check-in (hours)</label>
-                            <input type="number" name="early_check_in_hours" id="early_check_in_hours" min="0" max="{{ $maxAdditionalHours }}"
-                                   value="{{ old('early_check_in_hours', 0) }}" class="admin-input mt-1">
-                        </div>
-
-                        <div>
-                            <label for="late_check_out_hours" class="admin-label">Late check-out (hours)</label>
-                            <input type="number" name="late_check_out_hours" id="late_check_out_hours" min="0" max="{{ $maxAdditionalHours }}"
-                                   value="{{ old('late_check_out_hours', 0) }}" class="admin-input mt-1">
-                        </div>
-                    </div>
-                </x-admin.panel>
-
-                <x-admin.panel
                     title="Party"
                     description="Add companion names and a valid ID type in case they arrive early, or they are the ones staying."
                 >
@@ -295,8 +250,44 @@
                 </x-admin.panel>
             </div>
 
-            <div class="sticky bottom-0 mt-6 flex flex-col-reverse gap-2 border-t border-border bg-surface py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-xs text-text-muted">Information is recorded for the resort's filing and security records.</p>
+            <aside class="min-w-0 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-24 lg:self-start" aria-label="Reservation summary">
+                <x-admin.panel title="Reservation summary">
+                    <dl class="space-y-3 text-sm">
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Space</dt>
+                            <dd class="mt-0.5 font-medium text-text" x-text="selectedFacility?.name || 'Not selected yet'"></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Stay</dt>
+                            <dd class="mt-0.5 text-text" x-text="stayWindowLabel"></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guests</dt>
+                            <dd class="mt-0.5 text-text">
+                                <span x-text="guestCount"></span> in total
+                                <span x-show="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length > 0" x-cloak>
+                                    , with <span x-text="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length"></span> companion
+                                    <span x-text="otherGuestNames.filter((guest) => String(guest.name || '').trim() !== '').length === 1 ? '' : 's'"></span> named
+                                </span>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Approval</dt>
+                            <dd class="mt-0.5 text-text">Approved immediately, and the space is blocked for other bookings right away.</dd>
+                        </div>
+                    </dl>
+
+                    <p class="mt-4 flex items-start gap-2 rounded-lg bg-muted p-3 text-xs text-text-muted">
+                        <svg class="mt-0.5 h-4 w-4 shrink-0 text-warning" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        </svg>
+                        Check the space and the dates against what the guest asked for. Correcting an approved walk-in means cancelling it and filing a new booking.
+                    </p>
+                </x-admin.panel>
+            </aside>
+
+            <div class="flex flex-col gap-2 border-t border-border py-4 lg:col-start-1 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-xs text-text-muted">Saving approves this reservation immediately.</p>
                 <div class="flex flex-col-reverse gap-2 sm:flex-row">
                     <x-admin.button variant="secondary" :href="route('admin.reservations.index')">Cancel</x-admin.button>
                     <x-admin.button type="submit" variant="primary">Create walk-in reservation</x-admin.button>

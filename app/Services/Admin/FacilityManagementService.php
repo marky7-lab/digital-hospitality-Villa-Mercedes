@@ -12,6 +12,7 @@ use App\Models\Facility;
 use App\Models\FacilityType as FacilityTypeModel;
 use App\Models\GalleryImage;
 use App\Models\PackageComponent;
+use App\Support\AdminCatalogCache;
 use App\Models\User;
 use App\Services\PublicImageOptimizer;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,7 @@ class FacilityManagementService
             }
 
             $facility->is_active = $data['is_active'] ?? true;
+            $facility->is_listed = $data['is_listed'] ?? true;
             $facility->sort_order = $data['sort_order'] ?? 0;
 
             $facility->save();
@@ -112,6 +114,9 @@ class FacilityManagementService
             }
             if (array_key_exists('is_active', $data)) {
                 $facility->is_active = $data['is_active'];
+            }
+            if (array_key_exists('is_listed', $data)) {
+                $facility->is_listed = $data['is_listed'];
             }
             if (array_key_exists('sort_order', $data)) {
                 $facility->sort_order = $data['sort_order'];
@@ -174,6 +179,7 @@ class FacilityManagementService
 
         DB::transaction(function () use ($actor, $facility, $amenityIds) {
             $facility->amenities()->sync($amenityIds);
+            DB::afterCommit(fn () => AdminCatalogCache::forget());
 
             activity()
                 ->causedBy($actor)
@@ -237,6 +243,7 @@ class FacilityManagementService
                     'component_facility_id' => $componentId,
                 ]);
             }
+            DB::afterCommit(fn () => AdminCatalogCache::forget());
 
             activity()
                 ->causedBy($actor)

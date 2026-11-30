@@ -90,7 +90,7 @@
                                         :aria-current="activePhotoIndex === pIndex ? 'true' : null"
                                         class="absolute h-[78%] w-[72%] overflow-hidden rounded-xl border-2 border-white/70 shadow-2xl transition-all duration-300 ease-out focus-visible:!z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
                                         :class="photoPosition(pIndex) === 'active' ? 'z-20 scale-100 opacity-100' : photoPosition(pIndex) === 'previous' ? 'z-10 -translate-x-[43%] scale-75 opacity-70 hover:opacity-90' : 'z-10 translate-x-[43%] scale-75 opacity-70 hover:opacity-90'">
-                                    <img :src="photo" :alt="detailFacility.name + ' photo ' + (pIndex + 1)" class="h-full w-full bg-black object-contain" loading="lazy">
+                                    <img :src="photoPosition(pIndex) !== 'hidden' ? photo : null" :alt="detailFacility.name + ' photo ' + (pIndex + 1)" class="h-full w-full bg-black object-contain" decoding="async">
                                 </button>
                             </template>
                             <template x-if="detailFacility?.photos.length > 1">
@@ -260,7 +260,7 @@
                                     <div>
                                         <div class="relative h-32 w-full overflow-hidden rounded-t-xl bg-muted sm:h-44 sm:rounded-t-2xl">
                                             <template x-if="fac.photos.length">
-                                                <img :src="fac.photos[0]" :alt="fac.name" class="h-full w-full object-cover" loading="lazy">
+                                                <img :src="fac.photos[0]" :alt="fac.name" class="h-full w-full object-cover" loading="lazy" decoding="async">
                                             </template>
                                             <template x-if="!fac.photos.length">
                                                 <div class="h-full w-full flex items-center justify-center text-xs text-text-muted">Photo not available</div>
@@ -325,7 +325,9 @@
                                                 <div class="contents">
                                                     <div>
                                                         <label :for="'booking-visit-date-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Visit date</label>
-                                                        <input :id="'booking-visit-date-' + line.facility_id" type="date" required x-model="line.date" @change="onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        <x-date-picker>
+                                                            <input :id="'booking-visit-date-' + line.facility_id" type="date" required x-model="line.date" @change="onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        </x-date-picker>
                                                     </div>
                                                     <div>
                                                         <label :for="'booking-session-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Swimming session</label>
@@ -344,11 +346,15 @@
                                                 <div class="contents">
                                                     <div>
                                                         <label :for="'booking-check-in-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Check-in date</label>
-                                                        <input :id="'booking-check-in-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @input="setRoomDate(line, 'check_in', $event.target.value)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        <x-date-picker>
+                                                            <input :id="'booking-check-in-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @input="setRoomDate(line, 'check_in', $event.target.value)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        </x-date-picker>
                                                     </div>
                                                     <div>
                                                         <label :for="'booking-check-out-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Check-out date</label>
-                                                        <input :id="'booking-check-out-' + line.facility_id" type="date" required :value="datePart(line.check_out)" @input="setRoomDate(line, 'check_out', $event.target.value)" :min="datePart(line.check_in) || today" class="admin-input min-h-12 w-full !text-base">
+                                                        <x-date-picker>
+                                                            <input :id="'booking-check-out-' + line.facility_id" type="date" required :value="datePart(line.check_out)" @input="setRoomDate(line, 'check_out', $event.target.value)" :min="datePart(line.check_in) || today" class="admin-input min-h-12 w-full !text-base">
+                                                        </x-date-picker>
                                                     </div>
                                                     <div x-show="isSameDayRoom(line)" class="col-span-full grid gap-4 sm:grid-cols-2">
                                                         <div>
@@ -379,7 +385,9 @@
                                                 <div class="contents">
                                                     <div>
                                                         <label :for="'booking-package-date-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Package start date</label>
-                                                        <input :id="'booking-package-date-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @change="setPackageDate(line, $event.target.value); onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        <x-date-picker>
+                                                            <input :id="'booking-package-date-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @change="setPackageDate(line, $event.target.value); onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        </x-date-picker>
                                                         <p class="mt-1 text-[11px] text-text-muted" x-text="facility(line.facility_id)?.schedule.label || 'Published package schedule'"></p>
                                                     </div>
                                                 </div>
@@ -390,7 +398,9 @@
                                                 <div class="contents">
                                                     <div>
                                                         <label :for="'booking-event-date-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Event date</label>
-                                                        <input :id="'booking-event-date-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @change="setHallSlot(line, $event.target.value, line.hall_slot || (facility(line.facility_id)?.schedule.mode === 'opal' ? '09:00|17:00' : '09:00|13:00')); onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        <x-date-picker>
+                                                            <input :id="'booking-event-date-' + line.facility_id" type="date" required :value="datePart(line.check_in)" @change="setHallSlot(line, $event.target.value, line.hall_slot || (facility(line.facility_id)?.schedule.mode === 'opal' ? '09:00|17:00' : '09:00|13:00')); onInputChanged(index)" :min="today" class="admin-input min-h-12 w-full !text-base">
+                                                        </x-date-picker>
                                                     </div>
                                                     <div>
                                                         <label :for="'booking-event-block-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Event time block</label>
@@ -418,7 +428,7 @@
                                             </template>
                                             <div>
                                                 <label :for="'booking-guest-count-' + line.facility_id" class="mb-1 block text-sm font-semibold text-text">Guests</label>
-                                                <input :id="'booking-guest-count-' + line.facility_id" :aria-describedby="isRoom(line.facility_id) || facility(line.facility_id)?.schedule.mode === 'package' ? 'booking-guest-count-help-' + line.facility_id : null" type="number" required x-model.number="line.guest_count" @change="onInputChanged(index)" min="1" :max="maxCapacity(line.facility_id)" class="admin-input min-h-12 w-full !text-base">
+                                                <input :id="'booking-guest-count-' + line.facility_id" :aria-describedby="isRoom(line.facility_id) || facility(line.facility_id)?.schedule.mode === 'package' ? 'booking-guest-count-help-' + line.facility_id : null" type="number" required x-model.number="line.guest_count" @input="onInputChanged()" min="1" :max="maxCapacity(line.facility_id)" class="admin-input min-h-12 w-full !text-base">
                                                 <template x-if="isRoom(line.facility_id) || facility(line.facility_id)?.schedule.mode === 'package'">
                                                     <p :id="'booking-guest-count-help-' + line.facility_id" class="mt-1 text-sm text-text-muted">Count everyone aged 1 and over, including children.</p>
                                                 </template>
@@ -658,7 +668,9 @@
                                 <div x-show="currentDestination" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                                     <div>
                                         <label for="booking-payment-date" class="mb-1 block text-sm font-semibold text-text">Date you transferred *</label>
-                                        <input id="booking-payment-date" name="payment_date" type="date" x-model="paymentDate" :max="today" class="admin-input !text-base w-full min-h-12" required>
+                                        <x-date-picker>
+                                            <input id="booking-payment-date" name="payment_date" type="date" x-model="paymentDate" :max="today" class="admin-input !text-base w-full min-h-12" required>
+                                        </x-date-picker>
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label for="booking-proof" class="mb-1 block text-sm font-semibold text-text">Upload your receipt *</label>
@@ -1067,13 +1079,21 @@
                     if (this.isRoom(line.facility_id) && this.isSameDayRoom(line) && (!line.check_in.slice(11, 16) || !line.check_out.slice(11, 16))) {
                         return 'Choose both check-in and check-out times.';
                     }
-                    return Number(line.guest_count) >= 1 ? '' : 'Enter at least one guest.';
+                    return this.guestCountIssue(line);
+                },
+
+                guestCountIssue(line) {
+                    const count = Number(line.guest_count);
+                    if (!Number.isInteger(count) || count < 1) return 'Enter the number of guests as a whole number of at least 1.';
+                    const limit = this.maxCapacity(line.facility_id);
+                    return count > limit ? 'Enter no more than ' + limit + ' guests.' : '';
                 },
 
                 onInputChanged() {
                     this.evaluation = null;
                     this.availabilityRequestId++;
                     this.versionToken = null;
+                    this.errorMessage = '';
                     clearTimeout(this.debounceTimer);
                     this.debounceTimer = setTimeout(() => {
                         this.checkAvailability();
@@ -1083,7 +1103,7 @@
                 async checkAvailability() {
                     clearTimeout(this.debounceTimer);
                     const requestId = ++this.availabilityRequestId;
-                    if (this.lines.length === 0 || this.lines.some(line => Number(line.guest_count) < 1)) {
+                    if (this.lines.length === 0 || this.lines.some(line => this.guestCountIssue(line))) {
                         this.evaluation = null;
                         this.versionToken = null;
                         this.checking = false;

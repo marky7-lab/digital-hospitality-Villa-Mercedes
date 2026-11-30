@@ -32,17 +32,21 @@ final class LayoutBadges
     public static function unreadNotifications(User $user): array
     {
         /** @var array{count: int, items: Collection<int, DatabaseNotification>} $payload */
-        $payload = Cache::remember(self::unreadKey($user->id), self::TTL_SECONDS, function () use ($user): array {
-            $items = $user->unreadNotifications()->latest()->limit(5)->get();
-            $count = $items->count();
-
-            return [
-                'count' => $count === 5 ? $user->unreadNotifications()->count() : $count,
-                'items' => $items,
-            ];
-        });
+        $payload = Cache::remember(self::unreadKey($user->id), self::TTL_SECONDS, fn () => self::queryUnreadNotifications($user));
 
         return $payload;
+    }
+
+    /** @return array{count: int, items: Collection<int, DatabaseNotification>} */
+    public static function queryUnreadNotifications(User $user): array
+    {
+        $items = $user->unreadNotifications()->latest()->orderByDesc('id')->limit(5)->get();
+        $count = $items->count();
+
+        return [
+            'count' => $count === 5 ? $user->unreadNotifications()->count() : $count,
+            'items' => $items,
+        ];
     }
 
     public static function pendingReservationCount(): int

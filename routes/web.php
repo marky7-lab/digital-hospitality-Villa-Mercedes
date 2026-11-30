@@ -177,6 +177,7 @@ Route::middleware(['administrator'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/dashboard/new-requests', [AdminDashboardController::class, 'newRequests'])->name('dashboard.new-requests');
 
     Route::get('notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/unread', [AdminNotificationController::class, 'unread'])->name('notifications.unread');
     Route::get('notifications/{id}/open', [AdminNotificationController::class, 'open'])->name('notifications.open');
     Route::post('notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-as-read');
 
@@ -200,6 +201,7 @@ Route::middleware(['administrator'])->prefix('admin')->name('admin.')->group(fun
     // Rates
     Route::get('rates', [AdminRateController::class, 'index'])->name('rates.index');
     Route::get('rates/create', [AdminRateController::class, 'create'])->name('rates.create');
+    Route::post('rates', [AdminRateController::class, 'store'])->name('rates.store-selected');
     Route::get('rates/{rate}', [AdminRateController::class, 'show'])->name('rates.show');
     Route::get('rates/{rate}/edit', [AdminRateController::class, 'edit'])->name('rates.edit');
     Route::put('rates/{rate}', [AdminRateController::class, 'update'])->name('rates.update');

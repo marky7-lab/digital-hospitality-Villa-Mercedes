@@ -19,6 +19,7 @@ use App\Support\ResortTime;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -72,7 +73,9 @@ class AdminPaymentController extends Controller
         $query = Payment::with(['reservation.user', 'reservation.facility.facilityType', 'reservation.reservationGroup', 'reservationGroup.user']);
 
         // Filter by Payment Status
-        if ($request->filled('status')) {
+        if ($request->input('status') === 'overdue') {
+            $query->awaitingReview()->overdueForReview();
+        } elseif ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
 
@@ -116,7 +119,8 @@ class AdminPaymentController extends Controller
                 }
             });
             $query->where(fn ($q) => $q
-                ->whereHas('reservation', fn ($r) => $r->matchingGuestLookup($search))
+                ->where('reference_number', 'like', '%'.$search.'%')
+                ->orWhereHas('reservation', fn ($r) => $r->matchingGuestLookup($search))
                 ->orWhereHas('reservationGroup', $matchGroup)
                 ->orWhereHas('reservation.reservationGroup', $matchGroup));
         }
@@ -126,7 +130,14 @@ class AdminPaymentController extends Controller
         $overdueReviews = LayoutBadges::overduePaymentCount();
         // Escalate the oldest waiting proofs before other payments.
         // Page by booking so a group's payments cannot split across pages.
-        $bookingKey = "CASE WHEN COALESCE(payments.reservation_group_id, (SELECT reservation_group_id FROM reservations WHERE reservations.id = payments.reservation_id)) IS NOT NULL THEN CONCAT('group-', COALESCE(payments.reservation_group_id, (SELECT reservation_group_id FROM reservations WHERE reservations.id = payments.reservation_id))) ELSE CONCAT('reservation-', COALESCE(payments.reservation_id, CONCAT('payment-', payments.id))) END";
+        $groupId = 'COALESCE(payments.reservation_group_id, (SELECT reservation_group_id FROM reservations WHERE reservations.id = payments.reservation_id))';
+        $concat = $query->getConnection()->getDriverName() === 'sqlite'
+            ? fn (string ...$parts) => '('.implode(' || ', $parts).')'
+            : fn (string ...$parts) => 'CONCAT('.implode(', ', $parts).')';
+        $groupKey = $concat("'group-'", $groupId);
+        $paymentKey = $concat("'payment-'", 'payments.id');
+        $reservationKey = $concat("'reservation-'", "COALESCE(payments.reservation_id, $paymentKey)");
+        $bookingKey = "CASE WHEN $groupId IS NOT NULL THEN $groupKey ELSE $reservationKey END";
         $payments = (clone $query)->selectRaw("$bookingKey AS booking_key")
             ->selectRaw("MIN(CASE WHEN status = 'pending' THEN 0 ELSE 1 END) AS review_priority")
             ->selectRaw("MIN(CASE WHEN status = 'pending' THEN created_at END) AS waiting_since")
@@ -138,8 +149,8 @@ class AdminPaymentController extends Controller
             ->orderBy('booking_key')
             ->paginate(20);
 
-        $records = (clone $query)->whereIn(\Illuminate\Support\Facades\DB::raw($bookingKey), $payments->pluck('booking_key'))
-            ->orderBy('created_at')->get()
+        $records = (clone $query)->whereIn(DB::raw($bookingKey), $payments->pluck('booking_key'))
+            ->orderBy('created_at')->orderBy('id')->get()
             ->groupBy(fn ($payment) => ($groupId = $payment->reservation_group_id ?? $payment->reservation?->reservation_group_id)
                 ? 'group-'.$groupId
                 : 'reservation-'.($payment->reservation_id ?? 'payment-'.$payment->id));
@@ -168,7 +179,23 @@ class AdminPaymentController extends Controller
             'verifiedBy',
         ]);
 
-        return view('admin.payments.show', compact('payment'));
+        $duplicateCount = 0;
+        if ($payment->source === 'customer_deposit'
+            && $payment->status === \App\Enums\PaymentStatus::Pending
+            && ($payment->reference_number || $payment->proof_hash)) {
+            $duplicateCount = Payment::where('id', '!=', $payment->id)
+                ->where(function ($duplicates) use ($payment) {
+                    if ($payment->reference_number) {
+                        $duplicates->where(fn ($reference) => $reference->where('method', $payment->method->value)
+                            ->where('reference_number', $payment->reference_number));
+                    }
+                    if ($payment->proof_hash) {
+                        $duplicates->orWhere('proof_hash', $payment->proof_hash);
+                    }
+                })->count();
+        }
+
+        return view('admin.payments.show', compact('payment', 'duplicateCount'));
     }
 
     public function verify(Request $request, Payment $payment): RedirectResponse

@@ -1,5 +1,5 @@
 <div class="space-y-8 text-sm sm:text-base text-text-muted leading-relaxed">
-    <p class="text-xs uppercase tracking-wide text-text-muted">Published {{ config('resort.policy.published_on') }} · {{ config('resort.policy.version') }}</p>
+    <p class="text-xs uppercase tracking-wide text-text-muted">Last updated {{ config('resort.legal.terms_updated_on') }}</p>
 
     <section class="space-y-3">
         <h2 class="font-heading text-xl sm:text-2xl font-semibold text-text">1. Who we are</h2>
@@ -8,12 +8,13 @@
             {{ config('resort.location') }}.
         </p>
         <p>
-            Contact:
+            For help with a booking, payment, or complaint, use our
+            <a href="{{ route('contact') }}" class="text-primary font-medium hover:underline">contact page</a>.
             @if(config('resort.email'))
-                <a href="mailto:{{ config('resort.email') }}" class="text-primary font-medium hover:underline">{{ config('resort.email') }}</a>
+                You can also email <a href="mailto:{{ config('resort.email') }}" class="text-primary font-medium hover:underline">{{ config('resort.email') }}</a>.
             @endif
             @if(config('resort.phone'))
-                · <a href="{{ config('resort.phone_href') }}" class="text-primary font-medium hover:underline">{{ config('resort.phone') }}</a>
+                To reach the resort by phone, call <a href="{{ config('resort.phone_href') }}" class="text-primary font-medium hover:underline">{{ config('resort.phone') }}</a>.
             @endif
         </p>
     </section>
@@ -22,31 +23,28 @@
         <h2 class="font-heading text-xl sm:text-2xl font-semibold text-text">2. Accounts</h2>
         <p>
             Creating an account lets you request reservations, receive updates, and manage bookings linked to your email.
-            You must provide accurate contact details and keep your password confidential. You are responsible for activity under your account.
+            Keep your contact details accurate and your password private. Contact the resort if you think someone has used your account without permission.
         </p>
     </section>
 
     <section class="space-y-3">
         <h2 class="font-heading text-xl sm:text-2xl font-semibold text-text">3. Reservations and payment</h2>
         <p>
-            Submitting a reservation request does not guarantee a confirmed booking until the resort accepts it and any required deposit is verified.
-            Prices and availability follow the saved quote and policy version accepted during booking. Future terms do not rewrite historical accepted terms or prices.
+            Review the services, dates, guest count, total price, and deposit shown at checkout. The resort confirms your booking after staff accept the request and verify the required payment. Check the status in My Reservations before making travel plans.
         </p>
         <p>
-            Guests submit at least a 50% down payment and may pay 100% online. Submitted proof remains under review until staff verify the transfer. Function halls needing a staff quotation receive an exact quote before payment. Any remaining balance is due at physical check-in.
+            If a function hall requires a staff quote, review the exact price before paying. Use the payment instructions in your checkout and upload proof of the transfer. If you already paid and the status is unclear, check your payment history or contact the resort before sending another payment.
         </p>
         <p>
-            Before physical check-in, including no-show, verified payments are eligible for full refund. Staff receive cancellation requests and notify the owner; the owner approves refunds; administrators record that approval and the funds returned. Request, approval, and return are separate stages. Physical check-in ends this eligibility.
+            Use My Reservations to request a cancellation or an available date change. Contact the resort for help with cottage session changes or if the option you need is unavailable. Include your booking reference when you contact staff.
         </p>
         <p>
-            Rescheduling has no notice deadline before physical check-in. Staff review the new service, dates, availability, and price difference before confirmation. Cottage session changes require staff assistance.
+            Bring a valid ID that matches the lead guest’s details. Staff may ask to see it at check-in.
         </p>
-        <p>
-            Guests must present a valid ID matching the lead guest details at check-in when staff request it.
-        </p>
+        <h3 class="font-heading text-lg font-semibold text-text">Booking policy and fees</h3>
+        @include('pages.partials.confirmed-booking-policy')
     </section>
 
-    @include('pages.partials.confirmed-booking-policy')
     <section class="space-y-3">
         <h2 class="font-heading text-xl sm:text-2xl font-semibold text-text">4. Guest conduct</h2>
         <p>
@@ -78,12 +76,11 @@
     <section class="space-y-3">
         <h2 class="font-heading text-xl sm:text-2xl font-semibold text-text">7. Changes</h2>
         <p>
-            We may update these terms as the booking service changes. The date above shows the latest revision. Continued use after changes means you accept the updated terms.
+            We may update these terms as the booking service changes. The date above identifies the current wording. For an existing booking, the price and policy accepted when you booked remain on your booking record. Any changes you later agree to are recorded separately.
+        </p>
+        <p>
+            You keep any rights and remedies available under applicable law. If there is a problem with a reservation, payment, or refund, contact the resort with your booking reference and a description of the issue.
         </p>
     </section>
 
-    <p>
-        Questions about these terms?
-        <a href="{{ route('contact') }}" class="text-primary font-medium hover:underline">Contact us</a>.
-    </p>
 </div>

@@ -121,6 +121,18 @@ class AdminActivityLogTest extends TestCase
             ->assertDontSee('Deleted an unused cottage.');
     }
 
+    public function test_activity_search_treats_wildcards_as_literal_text(): void
+    {
+        activity()->causedBy($this->admin)->event('updated')->log('Adjusted deposit to 50%.');
+        activity()->causedBy($this->admin)->event('updated')->log('Adjusted deposit to 500 pesos.');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity-log.index', ['search' => 'DEPOSIT TO 50%']))
+            ->assertOk()
+            ->assertSee('Adjusted deposit to 50%.')
+            ->assertDontSee('Adjusted deposit to 500 pesos.');
+    }
+
     public function test_activity_log_can_be_filtered_by_date_range(): void
     {
         $this->travelTo(now()->subDays(8));
@@ -164,6 +176,9 @@ class AdminActivityLogTest extends TestCase
             ->assertSee('Ana Front Desk')
             ->assertSee('Staff #'.$this->admin->id)
             ->assertSee('to Confirmed');
+
+        $this->get(route('admin.activity-log.index', ['action_type' => 'update']))
+            ->assertOk()->assertDontSee('to Confirmed');
     }
 
     public function test_a_staff_sign_in_and_sign_out_are_recorded_and_listed(): void

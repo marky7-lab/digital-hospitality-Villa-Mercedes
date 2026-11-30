@@ -1,18 +1,5 @@
 @if ($payment->source === 'customer_deposit')
     @php
-        $duplicates = ($payment->reference_number || $payment->proof_hash) ? \App\Models\Payment::where('id', '!=', $payment->id)->where(function ($q) use ($payment) {
-            if ($payment->reference_number) {
-                $q->where(fn($ref) => $ref->where('method', $payment->method->value)->where('reference_number', $payment->reference_number));
-            }
-            if ($payment->proof_hash) {
-                $q->orWhere('proof_hash', $payment->proof_hash);
-            }
-        })->count() : 0;
-
-        // One rule, stated in words here and counted for the sidebar badge by
-        // LayoutBadges::overduePaymentCount().
-        $overdue = $payment->isOverdueForReview();
-
         $res = $payment->reservation;
         $grp = $payment->reservationGroup;
         $canRequestTopUp = $res && in_array($res->status, [\App\Enums\ReservationStatus::Pending, \App\Enums\ReservationStatus::Approved], true)
@@ -22,28 +9,7 @@
         $depositDueAt = $res ? $res->deposit_due_at : ($grp ? $grp->deposit_due_at : null);
     @endphp
 
-    <x-admin.panel title="Deposit review"
-        description="This proof holds the guest's space until it is verified or rejected, so reconcile it against the receiving account before anything else.">
-        @if ($overdue)
-            <div class="mb-4">
-                <x-admin.notice variant="danger" title="Overdue review — reconcile this transfer now" :dismissible="false">
-                    The proof has been waiting longer than {{ config('payments.review_hours') }} hours and the guest's
-                    availability stays held until it is resolved.
-                </x-admin.notice>
-            </div>
-        @endif
-
-        @if ($duplicates > 0)
-            <div class="mb-4">
-                <x-admin.notice variant="warning"
-                    title="{{ $duplicates }} other {{ \Illuminate\Support\Str::plural('submission', $duplicates) }} use this reference or receipt"
-                    :dismissible="false">
-                    Check for duplicate funds before verifying. Two payments against one transfer must not both be marked
-                    verified.
-                </x-admin.notice>
-            </div>
-        @endif
-
+    <x-admin.panel title="Deposit review">
         <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Required deposit</dt>
@@ -64,16 +30,17 @@
                     @endif
                 </dd>
             </div>
-            <div>
-                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Account shown to the guest</dt>
-                <dd class="mt-1 text-sm text-text">
-                    {{ $payment->destination_snapshot['account_name'] ?? 'Not recorded' }}
-                    @if (!empty($payment->destination_snapshot['account_number']))
-                        <span
-                            class="mt-0.5 block font-mono text-xs text-text-muted">{{ $payment->destination_snapshot['account_number'] }}</span>
-                    @endif
-                </dd>
-            </div>
+            @unless ($isPending)
+                <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Account shown to the guest</dt>
+                    <dd class="mt-1 break-words text-sm text-text">
+                        {{ $payment->destination_snapshot['account_name'] ?? 'Not recorded' }}
+                        @if (filled($payment->destination_snapshot['account_number'] ?? null))
+                            <span class="mt-0.5 block font-mono text-xs text-text-muted">{{ $payment->destination_snapshot['account_number'] }}</span>
+                        @endif
+                    </dd>
+                </div>
+            @endunless
         </dl>
 
         @if ($canRequestTopUp)

@@ -1,6 +1,7 @@
 @php
     $facility = $rate->facility;
     $unit = \App\Enums\RateUnit::normalize($rate->unit);
+    $today = \App\Support\ResortTime::today()->toDateString();
 @endphp
 
 <x-admin-layout>
@@ -14,8 +15,11 @@
         ]"
     >
         <x-slot:actions>
-            <x-admin.button variant="secondary" :href="route('admin.rates.edit', $rate)">Edit rate</x-admin.button>
-            <x-admin.button variant="secondary" :href="route('admin.rates.create', ['facility_id' => $rate->facility_id])">Add another rate</x-admin.button>
+            @unless ($facility->trashed())
+                <x-admin.button variant="secondary" :href="route('admin.rates.edit', $rate)">Edit rate</x-admin.button>
+                <x-admin.button variant="secondary" :href="route('admin.rates.create', ['facility_id' => $rate->facility_id])">Add another rate</x-admin.button>
+            @endunless
+            <x-admin.button variant="ghost" :href="route('admin.rates.index', ['facility_id' => $rate->facility_id])">Rates for this facility</x-admin.button>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -30,9 +34,11 @@
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Facility</dt>
                         <dd class="mt-1 text-sm">
-                            <a href="{{ route('admin.facilities.show', $facility) }}" class="rounded font-medium text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            @if ($facility->trashed())
                                 {{ $facility->name }}
-                            </a>
+                            @else
+                                <a href="{{ route('admin.facilities.show', $facility) }}" class="rounded font-medium text-primary hover:underline">{{ $facility->name }}</a>
+                            @endif
                             <span class="mt-0.5 block text-xs text-text-muted">{{ $facility->facilityType->name ?? '' }}</span>
                         </dd>
                     </div>
@@ -50,17 +56,11 @@
                     </div>
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Pricing</dt>
-                        <dd class="mt-1 text-sm {{ $rate->is_active ? 'text-success' : 'text-text-muted' }}">
-                            {{ $rate->is_active ? 'Active' : 'Inactive' }}
-                        </dd>
+                        <dd class="mt-1 text-sm">@include('admin.rates.partials.status')</dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Effective from</dt>
-                        <dd class="mt-1"><x-admin.date-time :value="$rate->effective_from" format="date" /></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Effective until</dt>
-                        <dd class="mt-1"><x-admin.date-time :value="$rate->effective_until" format="date" /></dd>
+                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Effective period</dt>
+                        <dd class="mt-1 text-sm">@include('admin.rates.partials.effective-period')</dd>
                     </div>
                 </dl>
             </x-admin.panel>
@@ -75,15 +75,19 @@
                 title="Rate status"
                 description="Inactive rates stay on file and are ignored when a booking is priced."
             >
-                @if ($rate->is_active)
-                    <p class="text-sm text-text-muted">This rate is used whenever a booking for {{ $facility->name }} is priced.</p>
+                @if ($facility->trashed())
+                    <p class="text-sm text-text-muted">This rate is retained for reference because the facility is archived.</p>
+                @elseif ($rate->is_active)
+                    <p class="text-sm text-text-muted">{{ $rate->type === \App\Enums\RateType::Seasonal ? 'This rate is enabled for check-ins in its effective period.' : 'This rate is enabled for pricing when its rate type applies.' }}</p>
                     <div class="mt-4">
                         <x-admin.confirm-action
                             :action="route('admin.rates.deactivate', $rate)"
                             method="PATCH"
                             label="Deactivate rate"
                             title="Deactivate {{ $rate->name }}?"
-                            :consequence="'Bookings for '.$facility->name.' stop using this rate and fall back to the base rate. Reservations already booked keep their price.'"
+                            :consequence="$rate->type === \App\Enums\RateType::Base
+                                ? 'Quotes need another applicable base or seasonal rate. Existing reservations keep their price.'
+                                : 'New quotes stop using this rate. Existing reservations keep their price.'"
                             confirm="Deactivate rate"
                         />
                     </div>
@@ -95,7 +99,9 @@
                             method="PATCH"
                             label="Activate rate"
                             title="Activate {{ $rate->name }}?"
-                            :consequence="'Future bookings for '.$facility->name.' are priced with this rate from the next booking onwards.'"
+                            :consequence="$rate->type === \App\Enums\RateType::Seasonal
+                                ? 'This rate will apply to check-ins within its effective period if it does not overlap another enabled seasonal rate.'
+                                : 'This rate can be used in new quotes when its rate type applies.'"
                             confirm="Activate rate"
                             tone="primary"
                         />
@@ -103,13 +109,6 @@
                 @endif
             </x-admin.panel>
 
-            <x-admin.panel title="Actions">
-                <div class="space-y-2">
-                    <x-admin.button variant="secondary" :href="route('admin.rates.edit', $rate)" class="w-full">Edit rate</x-admin.button>
-                    <x-admin.button variant="secondary" :href="route('admin.facilities.show', $facility)" class="w-full">Open {{ $facility->name }}</x-admin.button>
-                    <x-admin.button variant="ghost" :href="route('admin.rates.index')" class="w-full">All rates</x-admin.button>
-                </div>
-            </x-admin.panel>
         </div>
     </div>
 </x-admin-layout>

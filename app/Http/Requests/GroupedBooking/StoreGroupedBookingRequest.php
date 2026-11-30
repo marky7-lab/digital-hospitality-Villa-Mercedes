@@ -11,10 +11,13 @@ use Illuminate\Validation\Rule;
 
 class StoreGroupedBookingRequest extends FormRequest
 {
+    use HasBookingLineValidationMessages;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
     }
+
 
     public function rules(): array
     {
@@ -29,7 +32,7 @@ class StoreGroupedBookingRequest extends FormRequest
             'lines.*.guest_count' => ['nullable', 'integer', 'min:1'],
             'lines.*.guestCount' => ['nullable', 'integer', 'min:1'],
             'lines.*.infants_count' => ['nullable', 'integer', 'min:0', 'max:500'],
-            'lines.*.children_count' => ['nullable', 'integer', 'min:0', 'lte:lines.*.guest_count'],
+            'lines.*.children_count' => $this->bookingChildrenRules(),
             'lines.*.pax_tier' => ['nullable', 'integer', 'min:1'],
             'lines.*.early_check_in_hours' => ['nullable', 'integer', 'min:0', 'max:2'],
             'lines.*.late_check_out_hours' => ['nullable', 'integer', 'min:0', 'max:12'],

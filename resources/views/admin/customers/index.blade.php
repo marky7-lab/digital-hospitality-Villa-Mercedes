@@ -14,7 +14,7 @@
             label="Search customers"
         >
             <label for="search" class="admin-label">Search customers</label>
-            <p class="admin-help mb-2">Matches a name, email address, or phone number.</p>
+            <p id="customer-search-help" class="admin-help mb-2">Search by name, email address, or mobile number. Spaces and hyphens in mobile numbers are optional.</p>
             <input
                 type="search"
                 name="search"
@@ -23,17 +23,18 @@
                 placeholder="Maria Santos, maria@example.com, or 0917 555 0100"
                 autocomplete="off"
                 enterkeyhint="search"
+                aria-describedby="customer-search-help"
                 class="admin-input"
             >
 
             <x-slot:more>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
-                        <label for="has_reservations" class="admin-label">Bookings</label>
+                        <label for="has_reservations" class="admin-label">Account bookings</label>
                         <select name="has_reservations" id="has_reservations" class="admin-input mt-1">
                             <option value="">Any guest</option>
-                            <option value="1" @selected(request('has_reservations') === '1')>Has booked at least once</option>
-                            <option value="0" @selected(request('has_reservations') === '0')>Has never booked</option>
+                            <option value="1" @selected(request('has_reservations') === '1')>Has linked bookings</option>
+                            <option value="0" @selected(request('has_reservations') === '0')>No linked bookings</option>
                         </select>
                     </div>
 

@@ -11,6 +11,7 @@
         />
     </div>
 @else
+    <p class="mb-3 text-sm text-text-muted">{{ $customers->total() }} {{ Str::plural('customer', $customers->total()) }}</p>
     <div class="hidden lg:block">
         <x-admin.table>
             <x-admin.table-head>
@@ -18,8 +19,8 @@
                 <x-admin.table-cell :isHeader="true">Email</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Phone</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Registered</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true" numeric>Bookings</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true"><span class="sr-only">Actions</span></x-admin.table-cell>
+                <x-admin.table-cell :isHeader="true" numeric>Linked bookings</x-admin.table-cell>
+                <x-admin.table-cell :isHeader="true">Account stay dates</x-admin.table-cell>
             </x-admin.table-head>
             <x-admin.table-body>
                 @foreach ($customers as $customer)
@@ -48,17 +49,10 @@
 
                         <x-admin.table-cell numeric>
                             <span class="font-medium">{{ $customer->reservations_count }}</span>
-                            @if ($customer->reservations_max_check_in)
-                                <span class="mt-0.5 block text-xs text-text-muted">
-                                    Latest <x-admin.date-time :value="\Carbon\Carbon::parse($customer->reservations_max_check_in)" format="date" />
-                                </span>
-                            @endif
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            <a href="{{ route('admin.customers.show', $customer->id) }}" class="rounded font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                Open guest
-                            </a>
+                            @include('admin.customers.partials.stay-dates')
                         </x-admin.table-cell>
                     </x-admin.table-row>
                 @endforeach
@@ -71,24 +65,24 @@
             <li class="rounded-xl border border-border bg-surface p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <a href="{{ route('admin.customers.show', $customer->id) }}" class="block truncate font-semibold text-text hover:text-primary">
+                        <a href="{{ route('admin.customers.show', $customer->id) }}" class="inline-flex min-h-11 items-center break-words font-semibold text-primary hover:underline">
                             {{ $customer->name }}
                         </a>
-                        <p class="truncate text-sm text-text-muted">{{ $customer->email }}</p>
+                        <p class="break-all text-sm text-text-muted">{{ $customer->email }}</p>
                         @if ($customer->phone)
                             <p class="truncate text-sm text-text-muted tabular-nums">{{ $customer->phone }}</p>
                         @endif
                     </div>
                     <span class="shrink-0 text-xs text-text-muted tabular-nums">
-                        {{ $customer->reservations_count }} {{ \Illuminate\Support\Str::plural('booking', $customer->reservations_count) }}
+                        {{ $customer->reservations_count }} linked {{ Str::plural('booking', $customer->reservations_count) }}
                     </span>
                 </div>
 
-                <div class="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+                <div class="mt-4 space-y-1 border-t border-border pt-3">
                     <span class="text-xs text-text-muted">
                         Registered <x-admin.date-time :value="$customer->created_at" format="date" />
                     </span>
-                    <x-admin.button variant="secondary" size="sm" :href="route('admin.customers.show', $customer->id)">Open guest</x-admin.button>
+                    @include('admin.customers.partials.stay-dates')
                 </div>
             </li>
         @endforeach

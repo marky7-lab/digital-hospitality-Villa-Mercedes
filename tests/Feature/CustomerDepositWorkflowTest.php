@@ -393,7 +393,14 @@ class CustomerDepositWorkflowTest extends TestCase
         $this->assertFalse($new->fresh()->is_active);
         $this->actingAs($this->customer)->get(route('payment-destinations.image', [$new, 'download' => 1]))->assertNotFound();
         $this->actingAs($this->admin);
-        $this->patch(route('admin.payment-destinations.toggle', $new), ['is_active' => 1])->assertSessionHasErrors('verified_account');
+        $accountList = route('admin.payment-destinations.index');
+        $this->from($accountList)->patch(route('admin.payment-destinations.toggle', $new), ['is_active' => 1])
+            ->assertRedirect($accountList)
+            ->assertSessionHasErrorsIn('qrAccount'.$new->id, 'verified_account');
+        $this->get($accountList)->assertOk()
+            ->assertSeeInOrder(['Test resort account', 'Test only'])
+            ->assertSee('This is the last active account')
+            ->assertSee('Confirm the QR recipient and account details before activating.');
         $this->patch(route('admin.payment-destinations.toggle', $new), ['is_active' => 1, 'verified_account' => 1])->assertSessionHas('success');
     }
 

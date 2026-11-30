@@ -1,5 +1,6 @@
 @php
-    $hasFilters = request()->anyFilled(['search', 'facility_type', 'type', 'active']);
+    $hasFilters = request()->anyFilled(['search', 'facility_id', 'facility_type', 'type', 'active']);
+    $today = \App\Support\ResortTime::today()->toDateString();
 @endphp
 
 @if ($rates->isEmpty())
@@ -7,24 +8,24 @@
         <x-admin.empty
             icon="rates"
             title="{{ $hasFilters ? 'No rates match these filters' : 'No rates yet' }}"
-            description="{{ $hasFilters ? 'Clear a filter or search by a different rate or facility name. Inactive rates are hidden when the status filter is set to active only.' : 'A facility can be viewed but not booked until it has a base rate. Add the base rate first, then seasonal or extra-person charges.' }}"
+            description="{{ $hasFilters ? 'Clear a filter or search by a different rate or facility name.' : 'A facility can be viewed but not booked until it has a base rate. Add the base rate first, then seasonal or extra-person charges.' }}"
         >
             <x-slot:action>
                 @unless ($hasFilters)
-                    <x-admin.button :href="route('admin.rates.create')">Add a rate</x-admin.button>
+                    <x-admin.button :href="route('admin.rates.create', ['facility_id' => request('facility_id')])">Add a rate</x-admin.button>
                 @endunless
             </x-slot:action>
         </x-admin.empty>
     </div>
 @else
-    <div class="hidden lg:block">
-        <x-admin.table>
+    <p class="mb-3 text-sm text-text-muted">{{ $rates->total() }} {{ Str::plural('rate', $rates->total()) }}</p>
+    <div class="hidden xl:block">
+        <x-admin.table tabindex="0" role="region" aria-label="Rates list">
+            <caption class="sr-only">Facility rates, effective periods, and pricing status</caption>
             <x-admin.table-head>
                 <x-admin.table-cell :isHeader="true">Rate</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Facility</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true">Type</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true" numeric>Amount</x-admin.table-cell>
-                <x-admin.table-cell :isHeader="true">Charged</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Effective period</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true">Status</x-admin.table-cell>
                 <x-admin.table-cell :isHeader="true"><span class="sr-only">Actions</span></x-admin.table-cell>
@@ -36,52 +37,35 @@
                             <a href="{{ route('admin.rates.show', $rate) }}" class="rounded font-semibold text-text hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                                 {{ $rate->name }}
                             </a>
+                            <span class="mt-0.5 block text-xs text-text-muted">{{ $rate->type->label() }}</span>
                         </x-admin.table-cell>
 
                         <x-admin.table-cell>
-                            <a href="{{ route('admin.facilities.show', $rate->facility) }}" class="rounded text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            @if ($rate->facility->trashed())
                                 {{ $rate->facility->name }}
-                            </a>
+                            @else
+                                <a href="{{ route('admin.facilities.show', $rate->facility) }}" class="rounded text-primary hover:underline">{{ $rate->facility->name }}</a>
+                            @endif
                             <span class="mt-0.5 block text-xs text-text-muted">{{ $rate->facility->facilityType->name ?? '' }}</span>
-                        </x-admin.table-cell>
-
-                        <x-admin.table-cell nowrap>
-                            {{ $rate->type->label() }}
                         </x-admin.table-cell>
 
                         <x-admin.table-cell numeric>
                             <x-amount :value="$rate->amount" />
+                            <span class="block text-xs text-text-muted">{{ $rate->unit }}</span>
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            {{ str_replace('_', ' ', $rate->unit) }}
+                            @include('admin.rates.partials.effective-period')
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            @if ($rate->effective_from && $rate->effective_until)
-                                <x-admin.date-range :from="$rate->effective_from" :to="$rate->effective_until" :time="false" />
-                            @elseif ($rate->effective_from)
-                                From <x-admin.date-time :value="$rate->effective_from" format="date" />
-                            @else
-                                <span class="text-text-muted">Any date</span>
-                            @endif
+                            @include('admin.rates.partials.status')
                         </x-admin.table-cell>
 
                         <x-admin.table-cell nowrap>
-                            @if ($rate->is_active)
-                                <span class="text-sm text-success">Active</span>
-                            @else
-                                <span class="text-sm text-text-muted">Inactive</span>
-                            @endif
-                        </x-admin.table-cell>
-
-                        <x-admin.table-cell nowrap>
-                            <a href="{{ route('admin.rates.show', $rate) }}" class="rounded font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                Open
-                            </a>
-                            <a href="{{ route('admin.rates.edit', $rate) }}" class="ml-3 rounded font-semibold text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                Edit
-                            </a>
+                            @unless ($rate->facility->trashed())
+                                <a href="{{ route('admin.rates.edit', $rate) }}" aria-label="Edit {{ $rate->name }} for {{ $rate->facility->name }}" class="rounded font-semibold text-primary hover:underline">Edit</a>
+                            @endunless
                         </x-admin.table-cell>
                     </x-admin.table-row>
                 @endforeach
@@ -89,15 +73,15 @@
         </x-admin.table>
     </div>
 
-    <ul class="space-y-3 lg:hidden">
+    <ul class="space-y-3 xl:hidden">
         @foreach ($rates as $rate)
             <li class="rounded-xl border border-border bg-surface p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <a href="{{ route('admin.rates.show', $rate) }}" class="block truncate font-semibold text-text hover:text-primary">
+                        <a href="{{ route('admin.rates.show', $rate) }}" class="block break-words font-semibold text-primary hover:underline">
                             {{ $rate->name }}
                         </a>
-                        <p class="truncate text-sm text-text-muted">{{ $rate->facility->name }}</p>
+                        <p class="break-words text-sm text-text-muted">{{ $rate->facility->name }}</p>
                     </div>
                     <span class="shrink-0 text-right">
                         <x-amount :value="$rate->amount" class="font-semibold" />
@@ -112,14 +96,19 @@
                     </div>
                     <div class="flex items-baseline justify-between gap-3">
                         <dt class="text-xs text-text-muted">Status</dt>
-                        <dd class="text-right text-text">{{ $rate->is_active ? 'Active' : 'Inactive' }}</dd>
+                        <dd class="text-right text-text">@include('admin.rates.partials.status')</dd>
+                    </div>
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <dt class="text-xs text-text-muted">Effective period</dt>
+                        <dd class="text-sm">@include('admin.rates.partials.effective-period')</dd>
                     </div>
                 </dl>
 
-                <div class="mt-4 flex items-center gap-2 border-t border-border pt-3">
-                    <x-admin.button variant="secondary" size="sm" :href="route('admin.rates.show', $rate)" class="flex-1">Open</x-admin.button>
-                    <x-admin.button variant="ghost" size="sm" :href="route('admin.rates.edit', $rate)" class="flex-1">Edit</x-admin.button>
-                </div>
+                @unless ($rate->facility->trashed())
+                    <div class="mt-4 flex justify-end border-t border-border pt-3">
+                        <x-admin.button variant="ghost" :href="route('admin.rates.edit', $rate)" aria-label="Edit {{ $rate->name }} for {{ $rate->facility->name }}">Edit</x-admin.button>
+                    </div>
+                @endunless
             </li>
         @endforeach
     </ul>

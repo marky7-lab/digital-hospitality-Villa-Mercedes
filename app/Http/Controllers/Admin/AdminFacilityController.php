@@ -29,9 +29,8 @@ class AdminFacilityController extends Controller
     {
         $query = Facility::with([
             'facilityType',
-            'amenities',
             'galleryImages' => fn ($query) => $query->where('is_active', true),
-        ]);
+        ])->withCount('amenities');
 
         // Server-side type filter
         if ($request->filled('type')) {
@@ -46,9 +45,12 @@ class AdminFacilityController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        // Server-side active filter
-        if ($request->filled('active')) {
-            $query->where('is_active', $request->boolean('active'));
+        // Accept the older query key for links saved before the filter was renamed.
+        $listing = $request->input('listing', $request->input('active'));
+        if ($listing === '1') {
+            $query->listed();
+        } elseif ($listing === '0') {
+            $query->where(fn ($hidden) => $hidden->where('is_active', false)->orWhere('is_listed', false));
         }
 
         // Search by name, slug, or facility type
@@ -65,7 +67,7 @@ class AdminFacilityController extends Controller
             });
         }
 
-        $facilities = $query->orderBy('sort_order')->orderBy('name')->paginate(20);
+        $facilities = $query->orderBy('sort_order')->orderBy('name')->orderBy('id')->paginate(20);
 
         if (LiveFilter::wantsPartial($request)) {
             return view('admin.facilities.partials.results', compact('facilities'));
@@ -85,27 +87,25 @@ class AdminFacilityController extends Controller
 
     public function show(Facility $facility): View
     {
-        $facility->load(['facilityType', 'amenities', 'rates', 'galleryImages', 'packageComponents.componentFacility']);
+        $facility->load(['facilityType', 'amenities', 'rates', 'galleryImages', 'packageComponents.componentFacility.facilityType']);
 
         $allAmenities = Amenity::where('is_active', true)->orderBy('name')->get();
 
-        // For packages: get non-package facilities available as components
-        $availableComponents = collect();
+        $componentOptions = collect();
         $packageType = FacilityTypeModel::where('slug', FacilityType::ResortPackage->value)->first();
         $isPackage = $packageType && $facility->facility_type_id === $packageType->id;
 
         if ($isPackage) {
-            $existingComponentIds = $facility->packageComponents->pluck('component_facility_id')->toArray();
-            $availableComponents = Facility::where('id', '!=', $facility->id)
+            $existingComponentIds = $facility->packageComponents->pluck('component_facility_id');
+            $componentOptions = Facility::with('facilityType')
                 ->where('facility_type_id', '!=', $packageType->id)
-                ->where('is_active', true)
-                ->whereNotIn('id', $existingComponentIds)
+                ->where(fn ($options) => $options->where('is_active', true)->orWhereIn('id', $existingComponentIds))
                 ->orderBy('name')
                 ->get();
         }
 
         return view('admin.facilities.show', compact(
-            'facility', 'allAmenities', 'availableComponents', 'isPackage'
+            'facility', 'allAmenities', 'componentOptions', 'isPackage'
         ));
     }
 
@@ -164,6 +164,7 @@ class AdminFacilityController extends Controller
 
     public function syncAmenities(Request $request, Facility $facility): RedirectResponse
     {
+        $request->mergeIfMissing(['amenities' => []]);
         $request->validate([
             'amenities' => ['present', 'array'],
             'amenities.*' => ['integer', 'exists:amenities,id'],

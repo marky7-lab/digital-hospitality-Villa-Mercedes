@@ -2,6 +2,8 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { enableAdminLiveFilters } from './admin-live-filters';
 import { enableAdminLivePanels } from './admin-live-panels';
+import { enableDatePicker } from './date-picker';
+
 import {
     isSoundEnabled,
     setSoundEnabled,
@@ -44,6 +46,7 @@ Alpine.data('reservationSchedule', reservationSchedule);
 window.Alpine = Alpine;
 
 const startAlpine = () => Alpine.start();
+enableDatePicker();
 
 const enableIntentPrefetch = () => {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -238,17 +241,6 @@ document.addEventListener('alpine:init', () => {
                 valid_id: typeof guest === 'string' ? '' : String(guest?.valid_id || ''),
             }))
             : [],
-        selections: {
-            room: '',
-            function_hall: '',
-            resort_package: '',
-            cottage: '',
-        },
-
-        init() {
-            this.syncSelectionsFromFacilityId();
-        },
-
         get selectedFacility() {
             if (! this.facilityId) {
                 return null;
@@ -328,40 +320,6 @@ document.addEventListener('alpine:init', () => {
 
         formatTime(date) {
             return date.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
-        },
-
-        syncSelectionsFromFacilityId() {
-            this.selections = {
-                room: '',
-                function_hall: '',
-                resort_package: '',
-                cottage: '',
-            };
-
-            const facility = this.facilities.find((item) => String(item.id) === String(this.facilityId));
-            if (facility?.type && Object.prototype.hasOwnProperty.call(this.selections, facility.type)) {
-                this.selections[facility.type] = String(facility.id);
-            }
-        },
-
-        selectFacility(type, id) {
-            const value = id ? String(id) : '';
-
-            this.selections = {
-                room: '',
-                function_hall: '',
-                resort_package: '',
-                cottage: '',
-            };
-
-            if (value && Object.prototype.hasOwnProperty.call(this.selections, type)) {
-                this.selections[type] = value;
-                this.facilityId = value;
-            } else {
-                this.facilityId = '';
-            }
-
-            this.onFacilityChange();
         },
 
         onFacilityChange() {

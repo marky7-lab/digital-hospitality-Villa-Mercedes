@@ -285,4 +285,78 @@ class ResortServicesTest extends TestCase
         $this->assertDatabaseHas('menu_items', ['id' => $item->id, 'price' => 199]);
         $this->get(route('resort.show'))->assertDontSee($rule->text);
     }
+
+    public function test_section_save_does_not_change_other_sections_or_cottage_base_rates(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::Administrator->value);
+        $item = MenuItem::query()->firstOrFail();
+        $rate = Facility::query()->firstOrFail()->rates()->where('type', 'base')->firstOrFail();
+        $rate->update(['name' => 'Desk cottage rate', 'amount' => 875, 'is_active' => false]);
+
+        $this->actingAs($admin)->put(route('admin.resort-services.update'), [
+            'section' => 'fees',
+            'new_fee' => ['name' => 'Test bottle fee', 'amount' => '75.00'],
+            'items' => [$item->id => ['name' => 'Unsubmitted menu edit']],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.resort-services.edit', ['section' => 'fees']).'#fees');
+
+        $this->assertDatabaseHas('resort_fees', ['name' => 'Test bottle fee', 'amount' => 75]);
+        $this->assertSame($item->name, $item->fresh()->name);
+        $this->assertDatabaseHas('rates', ['id' => $rate->id, 'name' => 'Desk cottage rate', 'amount' => 875, 'is_active' => false]);
+    }
+
+    public function test_invalid_sessions_and_incomplete_menu_items_return_field_errors(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::Administrator->value);
+        $session = SwimmingSession::query()->firstOrFail();
+        $edit = route('admin.resort-services.edit');
+
+        $this->actingAs($admin)->from($edit)->put(route('admin.resort-services.update'), [
+            'section' => 'sessions',
+            'editor' => 'session-'.$session->id,
+            'sessions' => [$session->id => [
+                'name' => 'Unsaved swim session',
+                'starts_at' => '18:00',
+                'ends_at' => '09:00',
+                'adult_entrance_fee' => 50,
+                'cottage_fee' => 500,
+            ]],
+            'new_session' => ['name' => 'Incomplete swim session'],
+        ])->assertRedirect(route('admin.resort-services.edit', ['section' => 'sessions', 'editor' => 'session-'.$session->id]).'#session-'.$session->id)->assertSessionHasErrors([
+            "sessions.{$session->id}.ends_at", 'new_session.starts_at', 'new_session.ends_at',
+        ]);
+        $this->get($edit)->assertOk()->assertSee('Unsaved swim session')->assertDontSee('Incomplete swim session');
+        $this->assertSame($session->name, $session->fresh()->name);
+
+        $this->from($edit)->put(route('admin.resort-services.update'), [
+            'section' => 'menu',
+            'new_item' => ['name' => 'Incomplete menu item'],
+        ])->assertSessionHasErrors(['new_item.menu_category_id', 'new_item.price']);
+        $this->assertDatabaseMissing('menu_items', ['name' => 'Incomplete menu item']);
+    }
+
+    public function test_resort_services_opens_only_the_selected_record_editor(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::Administrator->value);
+        $items = MenuItem::query()->take(2)->get();
+        [$item, $other] = $items->all();
+        $record = 'item-'.$item->id;
+        $editorUrl = route('admin.resort-services.edit', ['section' => 'menu', 'editor' => $record]);
+
+        $this->actingAs($admin)->get(route('admin.resort-services.edit'))
+            ->assertOk()->assertSee('Day Swimming')->assertDontSee('name="sessions[', false)
+            ->assertDontSee('Manage categories');
+        $this->get($editorUrl)->assertOk()->assertSee('Manage categories')
+            ->assertSee('name="items['.$item->id.'][price]"', false)
+            ->assertDontSee('name="items['.$other->id.'][price]"', false);
+        $this->from($editorUrl)->put(route('admin.resort-services.update'), [
+            'section' => 'menu',
+            'editor' => $record,
+            'items' => [$item->id => ['name' => $item->name, 'menu_category_id' => $item->menu_category_id, 'price' => 199]],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.resort-services.edit', ['section' => 'menu']).'#'.$record);
+        $this->assertEquals(199, $item->fresh()->price);
+        $this->assertSame($other->price, $other->fresh()->price);
+    }
 }

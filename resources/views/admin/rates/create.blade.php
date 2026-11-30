@@ -11,14 +11,12 @@
 
     <form
         method="POST"
-        action=""
+        action="{{ route('admin.rates.store-selected') }}"
         x-data="{
-            facilityId: @js((string) old('facility_id', $selectedFacilityId ?? '')),
             type: @js((string) old('type', '')),
             hints: @js(\App\Enums\RateType::hints()),
             get hint() { return this.hints[this.type] ?? '' },
         }"
-        x-bind:action="'{{ url('admin/facilities') }}/' + facilityId + '/rates'"
         class="max-w-3xl space-y-6"
     >
         @csrf
@@ -27,7 +25,7 @@
             <div class="space-y-4">
                 <div>
                     <label for="facility_id" class="admin-label">Facility <span class="text-danger" aria-hidden="true">*</span></label>
-                    <select id="facility_id" name="facility_id" x-model="facilityId" required aria-required="true"
+                    <select id="facility_id" name="facility_id" required aria-required="true"
                             @error('facility_id') aria-invalid="true" @enderror class="admin-input mt-1">
                         <option value="">Select a facility</option>
                         @foreach ($facilities as $facility)
@@ -36,7 +34,6 @@
                             </option>
                         @endforeach
                     </select>
-                    <p class="admin-help" x-show="! facilityId">Choose a facility to unlock the save button.</p>
                     <x-input-error class="mt-1" :messages="$errors->get('facility_id')" />
                 </div>
 
@@ -91,7 +88,7 @@
 
         <div class="flex flex-wrap items-center justify-end gap-2">
             <x-admin.button variant="secondary" :href="route('admin.rates.index')">Cancel</x-admin.button>
-            <x-admin.button type="submit" x-bind:disabled="! facilityId">Create Rate</x-admin.button>
+            <x-admin.button type="submit">Create Rate</x-admin.button>
         </div>
     </form>
 </x-admin-layout>

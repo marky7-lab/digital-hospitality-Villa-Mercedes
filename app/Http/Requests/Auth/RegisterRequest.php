@@ -70,7 +70,7 @@ class RegisterRequest extends FormRequest
             'email.unique' => RegistrationOtpService::EMAIL_TAKEN,
             'password.required' => 'Please enter a password.',
             'password.confirmed' => 'Password confirmation does not match.',
-            'terms_accepted.accepted' => 'Please accept the Terms of Use and Privacy Notice to continue.',
+            'terms_accepted.accepted' => 'Please accept the Terms of Use to continue.',
         ];
     }
 
@@ -82,7 +82,7 @@ class RegisterRequest extends FormRequest
         return [
             'valid_id_type' => 'valid ID type',
             'date_of_birth' => 'date of birth',
-            'terms_accepted' => 'terms and privacy notice',
+            'terms_accepted' => 'Terms of Use',
             'company' => 'company name/agency',
         ];
     }

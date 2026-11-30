@@ -27,7 +27,7 @@
     <x-admin.page-header
         title="Payment #{{ $payment->id }}"
         :breadcrumbs="[
-            ['label' => 'Payments', 'url' => route('admin.payments.index')],
+            ['label' => 'Payment review', 'url' => route('admin.payments.index')],
             ['label' => 'Payment #'.$payment->id],
         ]"
     >
@@ -40,190 +40,26 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div class="order-2 space-y-6 lg:order-1 lg:col-span-2">
-            <x-admin.panel title="Proof of payment" description="Compare the amount, reference, and date on this proof against the credit in the resort account.">
-                @if ($isPending)
-                    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-text">{{ $reservation?->guestName() ?? $group?->guest_name }}</p>
-                            <p class="text-xs text-text-muted">{{ $reservation?->facility?->name ?? $group?->reservations->pluck('facility.name')->join(', ') }}</p>
-                        </div>
-                        <p class="text-sm font-semibold tabular-nums">Review <x-amount :value="$payment->amount" /> payment</p>
-                    </div>
-                @endif
-                @if ($payment->proof_path)
-                    <div x-data>
-                        @if ($payment->isImageProof())
-                            <button type="button" x-ref="previewTrigger" aria-haspopup="dialog" @click="$refs.proofPreview.showModal()" class="block w-full overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                <img src="{{ $proofViewUrl }}" alt="Proof of payment for {{ $reservation?->reservation_code ?? ('Group ' . ($group?->group_code ?? 'booking')) }}" class="max-h-[28rem] w-full cursor-zoom-in object-contain">
-                            </button>
-                            <p class="admin-help">Open the image to enlarge it.</p>
-                        @elseif ($payment->isPdfProof())
-                            <iframe src="{{ $proofViewUrl }}" title="Proof of payment" class="h-[32rem] w-full rounded-lg border border-border bg-surface"></iframe>
-                        @else
-                            <p class="text-sm text-text-muted">This file type cannot be previewed here. Open it in a new tab or download it instead.</p>
-                        @endif
-
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <x-admin.button :href="$proofViewUrl" target="_blank" rel="noopener">Open proof</x-admin.button>
-                            <x-admin.button variant="secondary" :href="route('admin.payments.download', $payment)">Download</x-admin.button>
-                        </div>
-
-                        <dialog x-ref="proofPreview" @close="$refs.previewTrigger.focus()" aria-label="Proof of payment enlarged" class="m-auto max-w-[95vw] rounded-lg bg-surface p-4 backdrop:bg-black/70">
-                            <div class="max-w-5xl">
-                                <x-admin.button type="button" variant="secondary" size="sm" autofocus @click="$refs.proofPreview.close()" class="mb-3">Close preview</x-admin.button>
-                                <img src="{{ $proofViewUrl }}" alt="Proof of payment enlarged" class="max-h-[85vh] w-full rounded-lg bg-black object-contain">
-                            </div>
-                        </dialog>
-                    </div>
-                @else
-                    <x-admin.empty
-                        icon="payments"
-                        title="No receipt attached"
-                        description="This payment was recorded without a proof file, which is normal for cash taken at the front desk. Anything transferred by the guest should have a receipt."
-                    />
-                @endif
-            </x-admin.panel>
-            @include('admin.payments.deposit-review')
-
-            <x-admin.panel title="Payment details">
-                <x-slot:actions>
-                    <x-badge :status="$payment->status" />
-                </x-slot:actions>
-
-                <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Amount</dt>
-                        <dd class="mt-1 text-lg font-semibold text-text"><x-amount :value="$payment->amount" /></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Method</dt>
-                        <dd class="mt-1 text-sm text-text">{{ $payment->method->label() }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reference number</dt>
-                        <dd class="mt-1 font-mono text-sm text-text">{{ $payment->reference_number ?: 'Not provided' }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Date submitted</dt>
-                        <dd class="mt-1"><x-admin.date-time :value="$payment->payment_date" format="date" /></dd>
-                    </div>
-
-                    @if ($payment->source === 'onsite')
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Collected at the resort</dt>
-                            <dd class="mt-1 text-sm text-text">
-                                {{ $payment->collected_at?->copy()->timezone(\App\Support\ResortTime::timezone())->format('M j, Y g:i A') }} Philippine time
-                            </dd>
-                        </div>
-                    @endif
-
-                    @if ($payment->reconciliation_note)
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reconciliation note</dt>
-                            <dd class="mt-1 text-sm text-text">{{ $payment->reconciliation_note }}</dd>
-                        </div>
-                    @endif
-
-                    @if (! $isPending)
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">{{ $isVerified ? 'Verified' : 'Reviewed' }} by</dt>
-                            <dd class="mt-1 text-sm text-text">{{ $payment->verifiedBy?->name ?? 'Payment gateway (automatic)' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">{{ $isVerified ? 'Verified' : 'Reviewed' }} at</dt>
-                            <dd class="mt-1"><x-admin.date-time :value="$payment->verified_at" format="datetime" /></dd>
-                        </div>
-                    @endif
-
-                    @if ($payment->status === \App\Enums\PaymentStatus::Rejected && $payment->rejection_reason)
-                        <div class="sm:col-span-2">
-                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Rejection reason</dt>
-                            <dd class="mt-1 rounded-lg bg-danger-light p-3 text-sm text-text">{{ $payment->rejection_reason }}</dd>
-                        </div>
-                    @endif
-                </dl>
-            </x-admin.panel>
-
-
-            @if ($reservation)
-            <x-admin.panel title="Related reservation">
-                <x-slot:actions>
-                    <a href="{{ route('admin.reservations.show', $reservation) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                        View reservation
-                    </a>
-                </x-slot:actions>
-
-                <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reservation code</dt>
-                        <dd class="mt-1 font-mono text-sm font-semibold text-text">{{ $reservation->reservation_code }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Status</dt>
-                        <dd class="mt-1"><x-badge :status="$reservation->status" /></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Space</dt>
-                        <dd class="mt-1 text-sm text-text">{{ $reservation->facility->name }} <span class="text-text-muted">({{ $reservation->facility->facilityType->name }})</span></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guests</dt>
-                        <dd class="mt-1 text-sm tabular-nums text-text">{{ $reservation->guest_count }} persons</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Stay</dt>
-                        <dd class="mt-1"><x-admin.date-range :from="$reservation->check_in" :to="$reservation->check_out" :time="false" /></dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guest on the account</dt>
-                        <dd class="mt-1 text-sm text-text">{{ $reservation->guestName() }}</dd>
-                    </div>
-                </dl>
-            </x-admin.panel>
-            @elseif ($group)
-            <x-admin.panel title="Related booking group">
-                <x-slot:actions>
-                    <a href="{{ route('admin.reservation-groups.show', $group) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                        View booking group
-                    </a>
-                </x-slot:actions>
-
-                <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Group code</dt>
-                        <dd class="mt-1 font-mono text-sm font-semibold text-text">{{ $group->group_code }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guest</dt>
-                        <dd class="mt-1 text-sm text-text">{{ $group->guest_name }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reservations</dt>
-                        <dd class="mt-1 text-sm tabular-nums text-text">{{ $group->reservations->count() }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Email</dt>
-                        <dd class="mt-1 text-sm">
-                            @if ($groupEmail = ($group->guest_email ?: $accountUser?->email))
-                                <a href="mailto:{{ $groupEmail }}" class="rounded font-medium text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                    {{ $groupEmail }}
-                                </a>
-                            @else
-                                <span class="text-text-muted">Not recorded</span>
-                            @endif
-                        </dd>
-                    </div>
-                </dl>
-            </x-admin.panel>
+    @if ($payment->isOverdueForReview() || $duplicateCount > 0)
+        <div class="mb-5 space-y-3">
+            @if ($payment->isOverdueForReview())
+                <x-admin.notice variant="warning" title="Overdue review" :dismissible="false">
+                    This proof has been waiting at least {{ config('payments.review_hours') }} hours.
+                </x-admin.notice>
+            @endif
+            @if ($duplicateCount > 0)
+                <x-admin.notice variant="warning" title="Possible duplicate transfer" :dismissible="false">
+                    {{ $duplicateCount }} other {{ \Illuminate\Support\Str::plural('submission', $duplicateCount) }} use this reference or receipt. Match the transfer against the receiving account before verifying.
+                </x-admin.notice>
             @endif
         </div>
+    @endif
 
-        <div class="order-1 space-y-6 lg:sticky lg:top-24 lg:order-2">
+    <div class="payment-detail-layout">
+        <aside class="payment-detail-sidebar min-w-0 space-y-5" aria-label="Payment actions and balance">
             <x-admin.panel
                 title="Payment actions"
-                :description="$isPending ? 'This payment is awaiting verification against the receiving account.' : null"
+                :description="$isPending ? 'Match the proof to the transfer in the receiving account before recording a decision.' : null"
             >
                 @if ($isPending)
                     <div class="space-y-3">
@@ -282,10 +118,13 @@
 
                             <div>
                                 <label for="reject_reason" class="admin-label">Why it is being declined <span class="text-danger" aria-hidden="true">*</span></label>
-                                <textarea name="reason" id="reject_reason" rows="3" required aria-required="true"
+                                <textarea name="reason" id="reject_reason" rows="3" required maxlength="500" aria-describedby="reject-reason-help @error('reason') reject-reason-error @enderror" @error('reason') aria-invalid="true" @enderror
                                           placeholder="e.g. No matching credit in the GCash account for this reference."
-                                          class="admin-input mt-1"></textarea>
-                                <p class="admin-help">The guest sees this wording, so state what was wrong and what they should send instead.</p>
+                                          class="admin-input mt-1">{{ old('reason') }}</textarea>
+                                <p id="reject-reason-help" class="admin-help">The guest sees this wording. Explain what they should check or send.</p>
+                                @error('reason')
+                                    <p id="reject-reason-error" class="mt-1 text-sm text-danger">{{ $message }}</p>
+                                @enderror
                             </div>
                         </x-admin.form-dialog>
                     </div>
@@ -330,27 +169,226 @@
                     </div>
                 @endif
             </x-admin.panel>
+        </aside>
+        <div class="payment-detail-content min-w-0 space-y-5">
+            <div class="contents lg:col-span-2 lg:block lg:space-y-5">
+            <x-admin.panel title="Proof of payment" class="min-w-0">
+                <x-slot:actions><x-badge :status="$payment->status" /></x-slot:actions>
+                @if ($isPending)
+                    <dl class="mb-4 grid gap-x-4 gap-y-3 border-b border-border pb-4 text-sm sm:grid-cols-2">
+                        <div>
+                            <dt class="text-text-muted">Amount and method</dt>
+                            <dd class="font-semibold text-text"><x-amount :value="$payment->amount" /> · {{ $payment->method->label() }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-text-muted">Transfer reference</dt>
+                            <dd class="break-words font-mono text-text">{{ $payment->reference_number ?: 'Not provided' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-text-muted">Recorded payment date</dt>
+                            <dd><x-admin.date-time :value="$payment->payment_date" format="date" /></dd>
+                        </div>
+                        @if ($payment->source === 'customer_deposit')
+                            <div>
+                                <dt class="text-text-muted">Account shown to the guest</dt>
+                                <dd class="break-words text-text">
+                                    {{ $payment->destination_snapshot['account_name'] ?? 'Not recorded' }}
+                                    @if (filled($payment->destination_snapshot['account_number'] ?? null))
+                                        <span class="block font-mono">{{ $payment->destination_snapshot['account_number'] }}</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
+                    </dl>
+                @endif
+                @if ($payment->proof_path)
+                    <div x-data>
+                        @if ($payment->isImageProof())
+                            <button type="button" x-ref="previewTrigger" aria-haspopup="dialog" @click="$refs.proofPreview.showModal()" class="block w-full overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                                <img src="{{ $proofViewUrl }}" alt="Proof of payment for {{ $reservation?->reservation_code ?? ('Group ' . ($group?->group_code ?? 'booking')) }}" class="max-h-[28rem] w-full cursor-zoom-in object-contain">
+                            </button>
+                            <p class="admin-help">Open the image to enlarge it.</p>
+                        @elseif ($payment->isPdfProof())
+                            <iframe src="{{ $proofViewUrl }}" title="Proof of payment" class="h-[32rem] w-full rounded-lg border border-border bg-surface"></iframe>
+                        @else
+                            <p class="text-sm text-text-muted">This file type cannot be previewed here. Open it in a new tab or download it instead.</p>
+                        @endif
 
-            @if ($otherPayments->isNotEmpty())
-                <x-admin.panel title="Other payments on this reservation" :badge="$otherPayments->count()" :padding="false">
-                    <ul class="divide-y divide-border">
-                        @foreach ($otherPayments as $otherPayment)
-                            <li>
-                                <a href="{{ route('admin.payments.show', $otherPayment) }}" class="flex items-center justify-between gap-3 px-5 py-3 transition-colors duration-150 hover:bg-primary-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                                    <span class="min-w-0">
-                                        <span class="block text-sm font-semibold text-text"><x-amount :value="$otherPayment->amount" /></span>
-                                        <span class="block text-xs text-text-muted">
-                                            {{ $otherPayment->method->label() }} · <x-admin.date-time :value="$otherPayment->payment_date" format="date" />
-                                        </span>
-                                    </span>
-                                    <x-badge :status="$otherPayment->status" variant="compact" />
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <x-admin.button :href="$proofViewUrl" target="_blank" rel="noopener">Open proof</x-admin.button>
+                            <x-admin.button variant="secondary" :href="route('admin.payments.download', $payment)">Download</x-admin.button>
+                        </div>
+
+                        <dialog x-ref="proofPreview" @close="$refs.previewTrigger.focus()" aria-label="Proof of payment enlarged" class="m-auto max-w-[95vw] rounded-lg bg-surface p-4 backdrop:bg-black/70">
+                            <div class="max-w-5xl">
+                                <x-admin.button type="button" variant="secondary" size="sm" autofocus @click="$refs.proofPreview.close()" class="mb-3">Close preview</x-admin.button>
+                                <img src="{{ $proofViewUrl }}" alt="Proof of payment enlarged" class="max-h-[85vh] w-full rounded-lg bg-black object-contain">
+                            </div>
+                        </dialog>
+                    </div>
+                @else
+                    <x-admin.empty
+                        icon="payments"
+                        title="No receipt attached"
+                        description="This payment was recorded without a proof file, which is normal for cash taken at the front desk. Anything transferred by the guest should have a receipt."
+                    />
+                @endif
+            </x-admin.panel>
+
+            <div class="space-y-5">
+                @include('admin.payments.deposit-review')
+
+                <x-admin.panel title="Payment details">
+                    <x-slot:actions>
+                        <x-badge :status="$payment->status" />
+                    </x-slot:actions>
+
+                    <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Amount</dt>
+                            <dd class="mt-1 text-lg font-semibold text-text"><x-amount :value="$payment->amount" /></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Method</dt>
+                            <dd class="mt-1 text-sm text-text">{{ $payment->method->label() }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reference number</dt>
+                            <dd class="mt-1 font-mono text-sm text-text">{{ $payment->reference_number ?: 'Not provided' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Date submitted</dt>
+                            <dd class="mt-1"><x-admin.date-time :value="$payment->payment_date" format="date" /></dd>
+                        </div>
+
+                        @if ($payment->source === 'onsite')
+                            <div>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Collected at the resort</dt>
+                                <dd class="mt-1 text-sm text-text">
+                                    {{ $payment->collected_at?->copy()->timezone(\App\Support\ResortTime::timezone())->format('M j, Y g:i A') }} Philippine time
+                                </dd>
+                            </div>
+                        @endif
+
+                        @if ($payment->reconciliation_note)
+                            <div>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reconciliation note</dt>
+                                <dd class="mt-1 text-sm text-text">{{ $payment->reconciliation_note }}</dd>
+                            </div>
+                        @endif
+
+                        @if (! $isPending)
+                            <div>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">{{ $isVerified ? 'Verified' : 'Reviewed' }} by</dt>
+                                <dd class="mt-1 text-sm text-text">{{ $payment->verifiedBy?->name ?? 'Payment gateway (automatic)' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">{{ $isVerified ? 'Verified' : 'Reviewed' }} at</dt>
+                                <dd class="mt-1"><x-admin.date-time :value="$payment->verified_at" format="datetime" /></dd>
+                            </div>
+                        @endif
+
+                        @if ($payment->status === \App\Enums\PaymentStatus::Rejected && $payment->rejection_reason)
+                            <div class="sm:col-span-2">
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Rejection reason</dt>
+                                <dd class="mt-1 rounded-lg bg-danger-light p-3 text-sm text-text">{{ $payment->rejection_reason }}</dd>
+                            </div>
+                        @endif
+                    </dl>
                 </x-admin.panel>
-            @endif
 
+
+                @if ($reservation)
+                <x-admin.panel title="Related reservation">
+                    <x-slot:actions>
+                        <a href="{{ route('admin.reservations.show', $reservation) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            View reservation
+                        </a>
+                    </x-slot:actions>
+
+                    <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reservation code</dt>
+                            <dd class="mt-1 font-mono text-sm font-semibold text-text">{{ $reservation->reservation_code }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Status</dt>
+                            <dd class="mt-1"><x-badge :status="$reservation->status" /></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Space</dt>
+                            <dd class="mt-1 text-sm text-text">{{ $reservation->facility->name }} <span class="text-text-muted">({{ $reservation->facility->facilityType->name }})</span></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guests</dt>
+                            <dd class="mt-1 text-sm tabular-nums text-text">{{ $reservation->guest_count }} persons</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Stay</dt>
+                            <dd class="mt-1"><x-admin.date-range :from="$reservation->check_in" :to="$reservation->check_out" :time="false" /></dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guest on the account</dt>
+                            <dd class="mt-1 text-sm text-text">{{ $reservation->guestName() }}</dd>
+                        </div>
+                    </dl>
+                </x-admin.panel>
+                @elseif ($group)
+                <x-admin.panel title="Related booking group">
+                    <x-slot:actions>
+                        <a href="{{ route('admin.reservation-groups.show', $group) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            View booking group
+                        </a>
+                    </x-slot:actions>
+
+                    <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Group code</dt>
+                            <dd class="mt-1 font-mono text-sm font-semibold text-text">{{ $group->group_code }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Guest</dt>
+                            <dd class="mt-1 text-sm text-text">{{ $group->guest_name }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Reservations</dt>
+                            <dd class="mt-1 text-sm tabular-nums text-text">{{ $group->reservations->count() }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Email</dt>
+                            <dd class="mt-1 text-sm">
+                                @if ($groupEmail = ($group->guest_email ?: $accountUser?->email))
+                                    <a href="mailto:{{ $groupEmail }}" class="rounded font-medium text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                                        {{ $groupEmail }}
+                                    </a>
+                                @else
+                                    <span class="text-text-muted">Not recorded</span>
+                                @endif
+                            </dd>
+                        </div>
+                    </dl>
+                </x-admin.panel>
+                @endif
+                @if ($otherPayments->isNotEmpty())
+                    <x-admin.panel :title="$reservation ? 'Other payments on this reservation' : 'Other booking payments'" :badge="$otherPayments->count()" :padding="false">
+                        <ul class="divide-y divide-border">
+                            @foreach ($otherPayments as $otherPayment)
+                                <li>
+                                    <a href="{{ route('admin.payments.show', $otherPayment) }}" class="flex items-center justify-between gap-3 px-5 py-3 transition-colors duration-150 hover:bg-primary-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                                        <span class="min-w-0">
+                                            <span class="block text-sm font-semibold text-text"><x-amount :value="$otherPayment->amount" /></span>
+                                            <span class="block text-xs text-text-muted">
+                                                {{ $otherPayment->method->label() }} · <x-admin.date-time :value="$otherPayment->payment_date" format="date" />
+                                            </span>
+                                        </span>
+                                        <x-badge :status="$otherPayment->status" variant="compact" />
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-admin.panel>
+                @endif
+            </div>
         </div>
     </div>
 </x-admin-layout>

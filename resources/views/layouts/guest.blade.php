@@ -26,7 +26,7 @@
             {{-- Photo panel: compact hero on mobile, full split panel on desktop --}}
             <aside class="relative flex flex-col min-h-[11rem] sm:min-h-[16rem] lg:min-h-screen overflow-hidden bg-primary">
                 <img
-                    src="{{ asset('images/hero-villa-mercedes.jpg') }}"
+                    src="{{ asset('images/hero-villa-mercedes.webp') }}"
                     alt="Villa Mercedes Nature Farm &amp; Resort"
                     fetchpriority="high"
                     decoding="async"

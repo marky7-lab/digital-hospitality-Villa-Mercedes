@@ -52,6 +52,6 @@ class Rate extends Model
     /** @return BelongsTo<Facility, $this> */
     public function facility(): BelongsTo
     {
-        return $this->belongsTo(Facility::class);
+        return $this->belongsTo(Facility::class)->withTrashed();
     }
 }

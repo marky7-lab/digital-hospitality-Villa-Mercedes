@@ -254,7 +254,9 @@
 
             <div>
                 <x-input-label for="date_of_birth" :value="__('Date of birth')" class="text-xs font-semibold uppercase tracking-[0.16em] text-text-muted" />
-                <x-text-input id="date_of_birth" class="mt-2 block w-full rounded-xl" type="date" name="date_of_birth" :value="old('date_of_birth')" required autocomplete="bday" max="{{ now()->subDay()->toDateString() }}" />
+                <x-date-picker>
+                    <x-text-input id="date_of_birth" class="mt-2 block w-full rounded-xl" type="date" name="date_of_birth" :value="old('date_of_birth')" required autocomplete="bday" max="{{ now()->subDay()->toDateString() }}" />
+                </x-date-picker>
                 <x-input-error :messages="$errors->get('date_of_birth')" class="mt-2" />
             </div>
 
@@ -318,13 +320,15 @@
 
             <div class="rounded-xl border border-border bg-background/60 px-3 py-2">
                 <div class="flex items-start gap-3 text-sm text-text">
-                    <input id="terms_accepted" type="checkbox" name="terms_accepted" value="1" @checked(old('terms_accepted')) required
+                    <input id="terms_accepted" type="checkbox" name="terms_accepted" value="1" @checked(old('terms_accepted')) required aria-describedby="registration-privacy-notice"
                            class="mt-1 rounded border-border text-primary focus:ring-primary">
                     <p>
-                        <label for="terms_accepted" class="cursor-pointer">I agree to the</label>
-                        <button type="button" @click.stop.prevent="legalDoc = 'terms'" class="font-semibold text-primary hover:underline">Terms of Use</button>
-                        and
-                        <button type="button" @click.stop.prevent="legalDoc = 'privacy'" class="font-semibold text-primary hover:underline">Privacy Notice</button>.
+                        <label for="terms_accepted" class="cursor-pointer">I agree to the Terms of Use.</label>
+                        <button type="button" @click.stop.prevent="legalDoc = 'terms'" class="font-semibold text-primary hover:underline">Read the Terms of Use</button>
+                        <span id="registration-privacy-notice" class="mt-1 block">
+                            See how we handle your information in our
+                            <button type="button" @click.stop.prevent="legalDoc = 'privacy'" class="font-semibold text-primary hover:underline">Privacy Notice</button>.
+                        </span>
                     </p>
                 </div>
                 <x-input-error :messages="$errors->get('terms_accepted')" class="mt-2" />

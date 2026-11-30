@@ -7,10 +7,20 @@ use App\Support\LayoutBadges;
 use App\Support\NotificationLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class AdminNotificationController extends Controller
 {
+    public function unread(Request $request): Response
+    {
+        return response()
+            ->view('components.admin.unread-notifications', [
+                'unread' => LayoutBadges::queryUnreadNotifications($request->user()),
+            ])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): View
     {
         $notifications = $request->user()->notifications()->latest()->paginate(20);

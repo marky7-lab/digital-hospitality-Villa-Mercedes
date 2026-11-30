@@ -74,34 +74,38 @@
 
         <div x-show="!showsPoolInfo" @style(['display: none' => $isPool])>
             <label for="availability-check-in" class="{{ $labelClasses }}" x-text="showsSession ? 'Visit date' : 'Date In'">{{ $isCottage ? 'Visit date' : 'Date In' }}</label>
-            <input
-                type="date"
-                id="availability-check-in"
-                name="check_in"
-                value="{{ $checkIn }}"
-                x-model="checkIn"
-                min="{{ $today }}"
-                @disabled($isPool)
-                :disabled="showsPoolInfo"
-                required
-                class="{{ $fieldClasses }}"
-            >
+            <x-date-picker>
+                <input
+                    type="date"
+                    id="availability-check-in"
+                    name="check_in"
+                    value="{{ $checkIn }}"
+                    x-model="checkIn"
+                    min="{{ $today }}"
+                    @disabled($isPool)
+                    :disabled="showsPoolInfo"
+                    required
+                    class="{{ $fieldClasses }}"
+                >
+            </x-date-picker>
         </div>
 
         <div x-show="!showsSession && !showsPoolInfo" @style(['display: none' => $isCottage || $isPool])>
             <label for="availability-check-out" class="{{ $labelClasses }}">Date Out</label>
-            <input
-                type="date"
-                id="availability-check-out"
-                name="check_out"
-                value="{{ $checkOut }}"
-                x-model="checkOut"
-                :min="checkOutMin"
-                @disabled($isCottage || $isPool)
-                :disabled="showsSession || showsPoolInfo"
-                required
-                class="{{ $fieldClasses }}"
-            >
+            <x-date-picker>
+                <input
+                    type="date"
+                    id="availability-check-out"
+                    name="check_out"
+                    value="{{ $checkOut }}"
+                    x-model="checkOut"
+                    :min="checkOutMin"
+                    @disabled($isCottage || $isPool)
+                    :disabled="showsSession || showsPoolInfo"
+                    required
+                    class="{{ $fieldClasses }}"
+                >
+            </x-date-picker>
         </div>
 
         <input type="hidden" name="check_out" value="{{ $isCottage ? $checkIn : '' }}" :value="checkIn ?? ''"

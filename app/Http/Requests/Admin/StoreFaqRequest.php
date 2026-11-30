@@ -18,6 +18,7 @@ class StoreFaqRequest extends FormRequest
             'question' => ['required', 'string', 'max:1000'],
             'answer' => ['required', 'string', 'max:5000'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['sometimes', 'required', 'boolean'],
         ];
     }
 }

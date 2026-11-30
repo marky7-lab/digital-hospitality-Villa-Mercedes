@@ -153,6 +153,8 @@
             <x-input-error class="mt-1" :messages="$errors->get('captions.*')" />
         </x-admin.panel>
 
+        @include('admin.facilities.partials.listing-field')
+
         <div class="flex flex-wrap items-center justify-end gap-2">
             <x-admin.button variant="secondary" :href="route('admin.facilities.show', $facility)">Cancel</x-admin.button>
             <x-admin.button type="submit">Save changes</x-admin.button>

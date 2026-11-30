@@ -6,11 +6,6 @@
     ];
 
     $currentComponentIds = $facility->packageComponents->pluck('component_facility_id')->all();
-    $componentOptions = \App\Models\Facility::query()
-        ->where('id', '!=', $facility->id)
-        ->where('is_active', true)
-        ->orderBy('name')
-        ->get();
 @endphp
 
 <x-admin-layout>
@@ -25,7 +20,8 @@
     >
         <x-slot:actions>
             <x-admin.button variant="secondary" :href="route('admin.facilities.edit', $facility)">Edit facility</x-admin.button>
-            <x-admin.button variant="secondary" :href="route('admin.rates.index', ['search' => $facility->name])">Its rates</x-admin.button>
+            <x-admin.button variant="secondary" href="#facility-status">Manage status</x-admin.button>
+            <x-admin.button variant="secondary" :href="route('admin.rates.index', ['facility_id' => $facility->id])">Its rates</x-admin.button>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -61,7 +57,7 @@
                     </div>
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Public listing</dt>
-                        <dd class="mt-1 text-sm text-text">{{ $facility->is_active ? 'Listed' : 'Hidden' }}</dd>
+                        <dd class="mt-1 text-sm">@include('admin.facilities.partials.listing-state')</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-text-muted">Added</dt>
@@ -157,7 +153,7 @@
                     title="Bookable resource components"
                     :badge="$facility->packageComponents->count()"
                     description="The spaces this package actually consumes when a guest books it. This is different from amenities, which are descriptive."
-                    x-data="{ editing: false }"
+                    x-data="{ editing: @js($errors->has('components') || $errors->has('components.*')) }"
                 >
                     @if ($facility->packageComponents->isNotEmpty())
                         <ul class="divide-y divide-border rounded-lg border border-border">
@@ -172,20 +168,22 @@
                             @endforeach
                         </ul>
                     @else
-                        <p class="text-sm text-text-muted">No components assigned yet. Without components, this package consumes no inventory when it is booked.</p>
+                        <p class="text-sm text-text-muted">Add at least one resource before this package can be booked online.</p>
                     @endif
 
                     <x-slot:actions>
                         <button
                             type="button"
                             @click="editing = ! editing"
+                            :aria-expanded="editing.toString()"
+                            aria-controls="facility-components"
                             class="rounded border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                             <span x-text="editing ? 'Close' : 'Choose components'">Choose components</span>
                         </button>
                     </x-slot:actions>
 
-                    <form x-show="editing" x-cloak method="POST" action="{{ route('admin.facilities.components', $facility) }}" class="mt-4 border-t border-border pt-4">
+                    <form id="facility-components" x-show="editing" x-cloak method="POST" action="{{ route('admin.facilities.components', $facility) }}" class="mt-4 border-t border-border pt-4">
                         @csrf
                         <fieldset>
                             <legend class="admin-label">Spaces included in this package</legend>
@@ -198,11 +196,16 @@
                                         <span class="min-w-0">
                                             {{ $option->name }}
                                             <span class="text-xs text-text-muted">({{ $option->facilityType->name ?? 'Unknown type' }})</span>
+                                            @unless ($option->is_active)
+                                                <span class="text-xs text-text-muted">Inactive</span>
+                                            @endunless
                                         </span>
                                     </label>
                                 @endforeach
                             </div>
                         </fieldset>
+                        <x-input-error class="mt-1" :messages="$errors->get('components')" />
+                        <x-input-error class="mt-1" :messages="$errors->get('components.*')" />
                         <p class="admin-help">Ticked spaces are held for the whole package reservation and cannot be double booked.</p>
                         <div class="mt-4 flex justify-end">
                             <x-admin.button type="submit">Save components</x-admin.button>
@@ -219,7 +222,7 @@
                     description="Every price guests can be charged for this space."
                 >
                     <x-slot:actions>
-                        <a href="{{ route('admin.rates.index', ['search' => $facility->name]) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                        <a href="{{ route('admin.rates.index', ['facility_id' => $facility->id]) }}" class="rounded text-sm font-semibold text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                             Open rate list
                         </a>
                     </x-slot:actions>
@@ -270,7 +273,7 @@
         </div>
 
         <div class="space-y-6 lg:sticky lg:top-24">
-            <x-admin.panel title="Status" description="Status controls whether new guests can book this space.">
+            <x-admin.panel id="facility-status" class="scroll-mt-24" title="Operational status" description="Status controls new bookings. Public listing and room cleaning are managed separately.">
                 <form method="POST" action="{{ route('admin.facilities.status', $facility) }}">
                     @csrf
                     @method('PATCH')

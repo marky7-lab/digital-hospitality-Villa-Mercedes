@@ -133,6 +133,55 @@ class AdminRateManagementTest extends TestCase
         ]);
     }
 
+    public function test_seasonal_overlap_is_blocked_on_create_update_and_activation(): void
+    {
+        $facility = Facility::factory()->create();
+        $existing = Rate::factory()->for($facility)->create([
+            'name' => 'Existing season',
+            'type' => RateType::Seasonal,
+            'effective_from' => '2027-06-01',
+            'effective_until' => '2027-06-30',
+        ]);
+        $data = [
+            'facility_id' => $facility->id,
+            'name' => 'Next season',
+            'type' => RateType::Seasonal->value,
+            'amount' => '1250.00',
+            'unit' => 'per night',
+            'effective_from' => '2027-06-30',
+            'effective_until' => '2027-07-31',
+        ];
+
+        $this->actingAs($this->admin)->post(route('admin.rates.store-selected'), $data)
+            ->assertSessionHas('error', fn ($message) => str_contains($message, $existing->name));
+        $this->assertDatabaseMissing('rates', ['facility_id' => $facility->id, 'name' => $data['name']]);
+
+        $this->post(route('admin.rates.store-selected'), $data + ['is_active' => false])->assertSessionHas('success');
+        $draft = Rate::where('name', $data['name'])->firstOrFail();
+        $this->patch(route('admin.rates.activate', $draft))->assertSessionHas('error');
+        $this->put(route('admin.rates.update', $draft), $data + ['is_active' => true])->assertSessionHas('error');
+        $this->assertFalse($draft->fresh()->is_active);
+
+        $this->put(route('admin.rates.update', $draft), array_replace($data, [
+            'effective_from' => '2027-07-01',
+            'is_active' => true,
+        ]))->assertRedirect(route('admin.rates.show', $draft))->assertSessionHas('success');
+        $this->assertTrue($draft->fresh()->is_active);
+    }
+
+    public function test_archived_facility_rates_stay_readable(): void
+    {
+        $facility = Facility::factory()->create();
+        $rate = Rate::factory()->for($facility)->create();
+        $facility->delete();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.rates.index', ['facility_id' => $facility->id]))
+            ->assertOk()->assertSee($facility->name)->assertSee('Archived facility');
+        $this->get(route('admin.rates.show', $rate))->assertOk()->assertSee('Archived facility');
+        $this->get(route('admin.rates.edit', $rate))->assertNotFound();
+    }
+
     public function test_admin_can_create_additional_charge(): void
     {
         $facility = Facility::first();

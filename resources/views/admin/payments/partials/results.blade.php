@@ -3,9 +3,16 @@
 @endphp
 
 @if ($payments->isEmpty())
-    <x-admin.empty icon="payments" title="No payments found" description="Try another booking code or adjust the filters." />
+    <x-admin.empty icon="payments" title="No payments found" description="Try a different search or adjust the filters." />
 @else
-    <p class="mb-3 text-sm text-text-muted">{{ $payments->total() }} {{ \Illuminate\Support\Str::plural('booking', $payments->total()) }}{{ $hasFilters ? ' matching these filters' : ' with recorded payments' }} · Awaiting review first</p>
+    <p class="mb-3 text-sm text-text-muted">
+        {{ $payments->total() }} {{ \Illuminate\Support\Str::plural('booking', $payments->total()) }}{{ $hasFilters ? ' matching these filters' : ' with recorded payments' }}
+        @if (in_array(request('status'), ['pending', 'overdue'], true))
+            · Longest waiting first
+        @elseif (! request()->filled('status'))
+            · Awaiting review first
+        @endif
+    </p>
     <x-admin.table sticky tabindex="0" role="region" aria-label="Booking payments" class="max-h-[70vh] focus-visible:outline-primary">
         <caption class="sr-only">Payments grouped by booking. Amounts reflect the selected filters.</caption>
         <x-admin.table-head>
@@ -14,7 +21,7 @@
             <x-admin.table-cell isHeader numeric>Awaiting review</x-admin.table-cell>
             <x-admin.table-cell isHeader>Payment methods</x-admin.table-cell>
             <x-admin.table-cell isHeader>Latest payment</x-admin.table-cell>
-            <x-admin.table-cell isHeader><span class="sr-only">Actions</span></x-admin.table-cell>
+            <x-admin.table-cell isHeader>Action</x-admin.table-cell>
         </x-admin.table-head>
         <x-admin.table-body>
             @foreach ($payments as $bookingPayments)
@@ -29,6 +36,10 @@
                     $bookingUrl = $group ? route('admin.reservation-groups.show', $group).'#group-payments'
                         : ($reservation ? route('admin.reservations.show', $reservation) : route('admin.payments.show', $first));
                     $review = $pending->first();
+                    $hasMultiplePayments = $bookingPayments->count() > 1;
+                    $showGroupPayments = $hasMultiplePayments && $group;
+                    $paymentActionUrl = $showGroupPayments ? $bookingUrl : route('admin.payments.show', $review ?? $bookingPayments->last());
+                    $paymentActionLabel = $showGroupPayments ? 'View payments' : ($review ? 'Review payment' : 'View payment');
                 @endphp
                 <x-admin.table-row class="{{ $review ? 'bg-warning-light/30' : '' }}">
                     <th scope="row" class="px-4 py-4 text-left font-normal min-w-56">
@@ -43,24 +54,12 @@
                     <x-admin.table-cell>{{ $bookingPayments->map(fn ($payment) => $payment->method?->label())->filter()->unique()->join(', ') }}</x-admin.table-cell>
                     <x-admin.table-cell nowrap><x-admin.date-time :value="$bookingPayments->max('payment_date')" format="date" /></x-admin.table-cell>
                     <x-admin.table-cell nowrap>
-                        <x-admin.button :variant="$review ? 'primary' : 'secondary'" size="sm" :href="$review ? route('admin.payments.show', $review) : $bookingUrl">
-                            {{ $review ? 'Review payment' : 'View booking payments' }}
+                        <x-admin.button :variant="$review ? 'primary' : 'secondary'" size="sm" :href="$paymentActionUrl">
+                            {{ $paymentActionLabel }}
                         </x-admin.button>
-                        <x-content-panel class="mt-2">
-                            <x-slot:heading>Payment records</x-slot:heading>
-                            <ul class="mt-2 space-y-3">
-                                @foreach($bookingPayments as $payment)
-                                    <li class="text-xs">
-                                        <a href="{{ route('admin.payments.show', $payment) }}" class="inline-flex min-h-11 items-center gap-2 text-primary underline">
-                                            {{ $payment->method?->label() }} · <x-amount :value="$payment->amount" /> · {{ $payment->status->label() }}
-                                        </a>
-                                        @if($payment->reference_number)
-                                            <span class="block text-text-muted">{{ $payment->reference_number }}</span>
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </x-content-panel>
+                        @if ($pending->count() > 1)
+                            <p class="mt-1 text-xs text-text-muted">{{ $pending->count() }} payments awaiting review</p>
+                        @endif
                     </x-admin.table-cell>
                 </x-admin.table-row>
             @endforeach

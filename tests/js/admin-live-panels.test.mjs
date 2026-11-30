@@ -142,6 +142,8 @@ test('every attribute the module reads is one the views actually write', () => {
         dashboard,
         fragments,
         read(source('../../resources/views/components/admin/panel.blade.php')),
+        read(source('../../resources/views/components/admin/header.blade.php')),
+        read(source('../../resources/views/components/admin/unread-notifications.blade.php')),
     ].join('\n');
 
     const kebab = (name) => `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
@@ -174,7 +176,7 @@ test('every attribute the module reads is one the views actually write', () => {
     for (const attribute of selected) {
         assert.ok(
             rendered.includes(attribute),
-            `The module looks for ${attribute}, which nothing in the dashboard, its fragments or the panel it is built from renders.`
+            `The module looks for ${attribute}, which none of the live panel views render.`
         );
     }
 

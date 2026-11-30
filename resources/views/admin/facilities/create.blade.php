@@ -60,7 +60,7 @@
         >
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                    <label for="base_capacity" class="admin-label">Standard capacity <span class="text-danger" aria-hidden="true">*</span></label>
+                    <label for="base_capacity" class="admin-label">Standard capacity</label>
                     <input type="number" id="base_capacity" name="base_capacity" value="{{ old('base_capacity') }}" min="1"
                            @error('base_capacity') aria-invalid="true" @enderror class="admin-input mt-1">
                     <p class="admin-help">Number of guests included in the base occupancy.</p>
@@ -68,7 +68,7 @@
                 </div>
 
                 <div>
-                    <label for="max_capacity" class="admin-label">Maximum capacity <span class="text-danger" aria-hidden="true">*</span></label>
+                    <label for="max_capacity" class="admin-label">Maximum capacity</label>
                     <input type="number" id="max_capacity" name="max_capacity" value="{{ old('max_capacity') }}" min="1"
                            @error('max_capacity') aria-invalid="true" @enderror class="admin-input mt-1">
                     <p class="admin-help">Absolute maximum number of guests allowed.</p>
@@ -76,7 +76,7 @@
                 </div>
             </div>
 
-            <p class="mt-3 text-sm text-text-muted">Leave both capacity fields blank for cottages; cottage party size is recorded without a fixed limit.</p>
+            <p class="mt-3 text-sm text-text-muted">Both fields are required unless this is a cottage with no fixed capacity limit.</p>
         </x-admin.panel>
 
         <x-admin.panel
@@ -96,17 +96,7 @@
             <x-input-error class="mt-1" :messages="$errors->get('images.*')" />
         </x-admin.panel>
 
-        <x-admin.panel title="Public listing" description="Hidden facilities keep their reservations and history; they simply stop being offered to new guests.">
-            <div class="flex items-start gap-3">
-                <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" id="is_active" name="is_active" value="1" @checked(old('is_active', true))
-                       class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary">
-                <div>
-                    <label for="is_active" class="admin-label">List this facility on the public site</label>
-                    <p class="admin-help">Leave it ticked now and use the status controls on the facility page when a space needs maintenance.</p>
-                </div>
-            </div>
-        </x-admin.panel>
+        @include('admin.facilities.partials.listing-field')
 
         <div class="flex flex-wrap items-center justify-end gap-2">
             <x-admin.button variant="secondary" :href="route('admin.facilities.index')">Cancel</x-admin.button>

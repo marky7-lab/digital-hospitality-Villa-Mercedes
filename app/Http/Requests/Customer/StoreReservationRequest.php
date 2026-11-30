@@ -39,7 +39,7 @@ class StoreReservationRequest extends FormRequest
             'early_check_in_hours' => ['nullable', 'integer', 'min:0', 'max:2'],
             'late_check_out_hours' => ['nullable', 'integer', 'min:0', 'max:0'],
             'infants_count' => ['nullable', 'integer', 'min:0', 'max:500'],
-            'children_count' => ['nullable', 'integer', 'min:0', 'lte:guestCount'],
+            'children_count' => GuestInformation::childCountRules($this->requestedFacility(), $this->input('guestCount')),
             'pets_included' => ['nullable', 'boolean'],
             'special_requests' => ['nullable', 'string', 'max:1000'],
             'policies_accepted' => ['accepted'],
@@ -72,6 +72,8 @@ class StoreReservationRequest extends FormRequest
     {
         return [
             'policies_accepted.accepted' => 'Please agree to the resort policies and cancellation terms to continue.',
+            'guestCount.integer' => 'Enter the number of guests as a whole number.',
+            'children_count.max' => GuestInformation::CHILD_COUNT_EXCEEDS_GUESTS,
         ];
     }
 
@@ -98,7 +100,9 @@ class StoreReservationRequest extends FormRequest
 
     private function requestedFacility(): ?Facility
     {
-        return $this->requestedFacility ??= Facility::query()->find($this->input('facility_id'));
+        $facilityId = filter_var($this->input('facility_id'), FILTER_VALIDATE_INT);
+
+        return $facilityId === false ? null : ($this->requestedFacility ??= Facility::query()->find($facilityId));
     }
 
     protected function prepareForValidation(): void

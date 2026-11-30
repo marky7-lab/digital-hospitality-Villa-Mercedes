@@ -1,7 +1,6 @@
 @php
-    $unread = \App\Support\LayoutBadges::unreadNotifications(auth()->user());
+    $unread = \App\Support\LayoutBadges::queryUnreadNotifications(auth()->user());
     $unreadNotificationCount = $unread['count'];
-    $unreadNotifications = $unread['items'];
     $pageTitle = trim((string) ($header ?? ''));
 @endphp
 
@@ -63,24 +62,18 @@
                 </div>
             </form>
 
-            <div x-data="{ open: false }" @keydown.escape="open = false" @click.outside="open = false" class="relative">
+            <div data-live-panel data-live-panel-url="{{ route('admin.notifications.unread', [], false) }}" data-live-panel-interval="5000" data-live-panel-preserve-focus x-data="{ open: false }" @keydown.escape="open = false" @click.outside="open = false" class="relative">
                 <button
                     type="button"
                     @click="open = ! open"
                     class="relative min-h-11 min-w-11 rounded-lg p-2 text-text-muted hover:bg-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     aria-haspopup="true"
                     aria-controls="admin-notifications"
+                    aria-label="Notifications{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' unread' : '' }}"
                     :aria-expanded="open ? 'true' : 'false'"
                 >
-                    <span class="sr-only">
-                        Notifications{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' unread' : '' }}
-                    </span>
                     <x-admin.nav-icon name="notifications" class="h-6 w-6" />
-                    @if ($unreadNotificationCount > 0)
-                        <span class="absolute -right-1 -top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold leading-none text-white shadow-lg ring-2 ring-surface tabular-nums" aria-hidden="true">
-                            {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
-                        </span>
-                    @endif
+                    <span data-panel-indicator @if ($unreadNotificationCount === 0) hidden @endif class="absolute -right-1 -top-1 min-w-6 rounded-full bg-danger px-1.5 py-1.5 text-[11px] font-bold leading-none text-white shadow-lg ring-2 ring-surface tabular-nums" aria-hidden="true">{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>
                 </button>
 
                 <div
@@ -90,28 +83,7 @@
                     x-transition.opacity.duration.150ms
                     class="fixed inset-x-4 top-16 z-50 mt-2 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 w-80 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-xl border border-border bg-surface shadow-xl"
                 >
-                    <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-                        <span class="text-sm font-semibold text-text">Notifications</span>
-                        @if ($unreadNotificationCount > 0)
-                            <form action="{{ route('admin.notifications.mark-all-as-read') }}" method="POST">
-                                @csrf
-                                <button type="submit" class="rounded text-xs font-medium text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                                    Mark all read
-                                </button>
-                            </form>
-                        @endif
-                    </div>
-
-                    <div class="max-h-80 divide-y divide-border overflow-y-auto">
-                        @forelse ($unreadNotifications as $notification)
-                            <a href="{{ route('admin.notifications.open', $notification->id) }}" class="block px-4 py-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                                <span class="block text-sm font-medium text-text">{{ $notification->data['message'] ?? 'New notification' }}</span>
-                                <span class="mt-1 block text-xs text-text-muted">{{ $notification->created_at->diffForHumans() }}</span>
-                            </a>
-                        @empty
-                            <p class="px-4 py-6 text-center text-sm text-text-muted">Nothing needs your attention right now.</p>
-                        @endforelse
-                    </div>
+                    @include('components.admin.unread-notifications')
 
                     <div class="border-t border-border px-4 py-2.5 text-center">
                         <a href="{{ route('admin.notifications.index') }}" class="text-xs font-medium text-primary hover:text-primary-dark">View all notifications</a>

@@ -12,6 +12,8 @@ use Illuminate\Validation\Validator;
 
 final class GuestInformation
 {
+    public const CHILD_COUNT_EXCEEDS_GUESTS = 'The number of children cannot exceed the total number of guests.';
+
     /**
      * Companions besides the primary guest. A 10-pax room can list 9 other names.
      */
@@ -150,6 +152,23 @@ final class GuestInformation
             'guest_email' => $validated['guest_email'] ?? null,
             'other_guest_names' => self::normalizeOtherGuests($validated['other_guest_names'] ?? []),
         ];
+    }
+
+    /** @return list<string> */
+    public static function childCountRules(?Facility $facility, mixed $guestCount): array
+    {
+        if (! $facility || (! $facility->isRoom() && ! $facility->isPackage())) {
+            return ['exclude'];
+        }
+
+        $rules = ['bail', 'nullable', 'integer', 'min:0'];
+        $guestCount = filter_var($guestCount, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($guestCount !== false) {
+            $rules[] = 'max:'.$guestCount;
+        }
+
+        return $rules;
     }
 
     /**

@@ -8,6 +8,8 @@ use Illuminate\Validation\Rule;
 
 class StorePagePhotoRequest extends FormRequest
 {
+    protected $errorBag = 'photoUpload';
+
     public function authorize(): bool
     {
         return true;
@@ -17,10 +19,11 @@ class StorePagePhotoRequest extends FormRequest
     {
         return [
             'collection' => ['required', Rule::enum(PagePhotoCollection::class)],
-            'images' => ['required', 'array', 'min:1', 'max:12'],
+            'images' => ['required', 'array', 'min:1', 'max:'.PagePhotoCollection::MAX_UPLOAD_BATCH],
             'images.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'title' => ['nullable', 'string', 'max:120'],
             'caption' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -30,5 +33,12 @@ class StorePagePhotoRequest extends FormRequest
             'images' => 'photos',
             'images.*' => 'photo',
         ];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        $collection = PagePhotoCollection::tryFrom($this->string('collection')->toString()) ?? PagePhotoCollection::Gallery;
+
+        return route('admin.photos.index', ['collection' => $collection->value, 'upload' => 1]).'#upload';
     }
 }

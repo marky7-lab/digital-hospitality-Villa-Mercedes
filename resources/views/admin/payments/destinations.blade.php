@@ -9,136 +9,160 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <div class="mb-6">
-        <x-admin.notice variant="warning" title="Check the recipient in the payment app, not just the label here" :dismissible="false">
-            Upload the QR issued by the resort and confirm the account name and number in the app before activating it. A wrong recipient sends guest money somewhere the resort cannot reconcile.
-        </x-admin.notice>
-    </div>
 
-    <x-admin.panel
-        title="Add a QR account"
-        description="To replace an existing account, add the replacement here and disable the old one. Past submissions keep the account details they were made against."
-    >
-        <form method="POST" action="{{ route('admin.payment-destinations.store') }}" enctype="multipart/form-data">
-            @csrf
+    @php($activeCount = $destinations->where('is_active', true)->count())
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="method" class="admin-label">Provider <span class="text-danger" aria-hidden="true">*</span></label>
-                    <select id="method" name="method" required aria-required="true" class="admin-input mt-1">
-                        <option value="gcash" @selected(old('method') === 'gcash')>GCash</option>
-                        <option value="maya" @selected(old('method') === 'maya')>Maya</option>
-                        <option value="bank_transfer" @selected(old('method') === 'bank_transfer')>Bank transfer</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="bank" class="admin-label">Bank <span class="text-text-muted">(only for bank transfers)</span></label>
-                    <input type="text" id="bank" name="bank" value="{{ old('bank') }}" maxlength="100" class="admin-input mt-1">
-                </div>
-
-                <div>
-                    <label for="account_name" class="admin-label">Account name <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input type="text" id="account_name" name="account_name" value="{{ old('account_name') }}" required aria-required="true" maxlength="255" class="admin-input mt-1">
-                </div>
-
-                <div>
-                    <label for="account_number" class="admin-label">Account number <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input type="text" id="account_number" name="account_number" value="{{ old('account_number') }}" required aria-required="true" maxlength="100"
-                           inputmode="numeric" class="admin-input mt-1">
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label for="qr" class="admin-label">QR image <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input type="file" id="qr" name="qr" accept="image/png,image/jpeg" required aria-required="true"
-                           class="mt-1 block w-full text-sm text-text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-primary-light file:px-4 file:py-2 file:text-sm file:font-semibold file:text-primary hover:file:bg-primary-light/80">
-                    <p class="admin-help">PNG or JPG, up to 5MB. Crop out everything except the QR so guests can scan it on a phone screen.</p>
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label class="flex items-start gap-2 text-sm text-text">
-                        <input type="checkbox" name="verified_account" value="1" required
-                               class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary">
-                        <span>I verified the QR recipient and these account details with the resort. <span class="text-danger" aria-hidden="true">*</span></span>
-                    </label>
-                </div>
-            </div>
-
-            <div class="mt-5 flex justify-end">
-                <x-admin.button type="submit">Upload and activate</x-admin.button>
-            </div>
-        </form>
-    </x-admin.panel>
-
-    @if ($destinations->isEmpty())
-        <div class="mt-6 rounded-xl border border-border bg-surface">
-            <x-admin.empty
-                icon="payment-destinations"
-                title="No QR accounts yet"
-                description="Guests cannot submit a deposit proof until at least one account is active, so add the first QR code before opening online booking."
-            />
+    @if ($activeCount === 0)
+        <div class="mb-5">
+            <x-admin.notice variant="warning" title="No active QR accounts" :dismissible="false">
+                Activate a receiving account so guests have a QR code for online deposits.
+            </x-admin.notice>
         </div>
-    @else
-        <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+    @endif
+
+    <details class="mb-5 rounded-xl border border-border bg-surface" @if($destinations->isEmpty() || $errors->getBag('default')->any()) open @endif>
+        <summary class="cursor-pointer rounded-xl px-4 py-3 font-semibold text-primary sm:px-5">Add a QR account</summary>
+        <div class="border-t border-border p-4 sm:p-5">
+            <p class="mb-4 max-w-[70ch] text-sm text-text-muted">Confirm the recipient in the payment app before activating. When replacing an account, activate the replacement first.</p>
+
+            <form method="POST" action="{{ route('admin.payment-destinations.store') }}" enctype="multipart/form-data"
+                  x-data="{ provider: @js(old('method', 'gcash')) }">
+                @csrf
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="method" class="admin-label">Provider</label>
+                        <select id="method" name="method" x-model="provider" required class="admin-input mt-1"
+                                @error('method') aria-invalid="true" aria-describedby="method-error" @enderror>
+                            <option value="gcash" @selected(old('method', 'gcash') === 'gcash')>GCash</option>
+                            <option value="maya" @selected(old('method') === 'maya')>Maya</option>
+                            <option value="bank_transfer" @selected(old('method') === 'bank_transfer')>Bank transfer</option>
+                        </select>
+                        @error('method') <p id="method-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div x-show="provider === 'bank_transfer'">
+                        <label for="bank" class="admin-label">Bank <span class="text-text-muted">(optional)</span></label>
+                        <input type="text" id="bank" name="bank" value="{{ old('bank') }}" maxlength="100" class="admin-input mt-1"
+                               :disabled="provider !== 'bank_transfer'" @error('bank') aria-invalid="true" aria-describedby="bank-error" @enderror>
+                        @error('bank') <p id="bank-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                        <div>
+                            <label for="account_name" class="admin-label">Account name</label>
+                            <input type="text" id="account_name" name="account_name" value="{{ old('account_name') }}" required maxlength="255" class="admin-input mt-1"
+                                   @error('account_name') aria-invalid="true" aria-describedby="account-name-error" @enderror>
+                            @error('account_name') <p id="account-name-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="account_number" class="admin-label">Account number</label>
+                            <input type="text" id="account_number" name="account_number" value="{{ old('account_number') }}" required maxlength="100" inputmode="numeric" class="admin-input mt-1"
+                                   @error('account_number') aria-invalid="true" aria-describedby="account-number-error" @enderror>
+                            @error('account_number') <p id="account-number-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="qr" class="admin-label">QR image</label>
+                        <input type="file" id="qr" name="qr" accept="image/png,image/jpeg" required
+                               aria-describedby="qr-help @error('qr') qr-error @enderror" @error('qr') aria-invalid="true" @enderror
+                               class="mt-1 block w-full text-sm text-text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary-light file:px-4 file:py-2 file:font-semibold file:text-primary">
+                        <p id="qr-help" class="admin-help">Use the resort-issued PNG or JPG, up to 5 MB. Keep the white border around the QR code so guests can scan it.</p>
+                        @error('qr') <p id="qr-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="flex items-start gap-2 text-sm text-text">
+                            <input type="checkbox" name="verified_account" value="1" required
+                                   @error('verified_account') aria-invalid="true" aria-describedby="upload-verification-error" @enderror
+                                   class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary">
+                            <span>I checked that the QR opens the correct resort account in the payment app.</span>
+                        </label>
+                        @error('verified_account') <p id="upload-verification-error" class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <x-admin.button type="submit">Upload and activate</x-admin.button>
+                </div>
+            </form>
+        </div>
+    </details>
+
+    @if ($destinations->isNotEmpty())
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-base font-bold text-text">Receiving accounts</h2>
+            <p class="text-sm text-text-muted">{{ $activeCount }} active · {{ $destinations->count() - $activeCount }} disabled</p>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
             @foreach ($destinations as $destination)
-                <x-admin.panel
-                    :title="$destination->method->label()"
-                    :description="$destination->is_active ? 'Active — guests are shown this QR code for deposits.' : 'Disabled — kept on file for the proofs already recorded against it.'"
-                >
+                @php($errorBag = 'qrAccount'.$destination->id)
+                <x-admin.panel :title="$destination->method->label()">
                     <x-slot:actions>
-                        @if ($destination->is_active)
-                            <span class="rounded-sm border border-current px-2 py-0.5 text-xs font-semibold text-success">Active</span>
-                        @else
-                            <span class="rounded-sm border border-current px-2 py-0.5 text-xs font-semibold text-text-muted">Disabled</span>
-                        @endif
+                        <span @class(['rounded-full px-2.5 py-1 text-xs font-semibold', 'bg-muted text-text-muted' => ! $destination->is_active, 'bg-primary-light text-primary' => $destination->is_active])>
+                            {{ $destination->is_active ? 'Active' : 'Disabled' }}
+                        </span>
                     </x-slot:actions>
 
-                    <img
-                        class="h-52 w-52 rounded-lg border border-border bg-muted object-contain"
-                        src="{{ route('payment-destinations.image', $destination) }}"
-                        alt="{{ $destination->method->label() }} QR code for {{ $destination->account_name }}"
-                    >
-
-                    <dl class="mt-4 space-y-2 text-sm">
-                        <div class="flex items-baseline justify-between gap-3">
-                            <dt class="text-text-muted">Account name</dt>
-                            <dd class="text-right font-medium text-text">{{ $destination->account_name }}</dd>
-                        </div>
-                        <div class="flex items-baseline justify-between gap-3">
-                            <dt class="text-text-muted">Account number</dt>
-                            <dd class="text-right font-mono text-text">{{ $destination->account_number }}</dd>
-                        </div>
-                        @if ($destination->bank)
-                            <div class="flex items-baseline justify-between gap-3">
-                                <dt class="text-text-muted">Bank</dt>
-                                <dd class="text-right text-text">{{ $destination->bank }}</dd>
+                    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-4">
+                        <img class="h-24 w-24 rounded-lg border border-border bg-white object-contain sm:h-28 sm:w-28"
+                             width="112" height="112" loading="lazy"
+                             src="{{ route('payment-destinations.image', $destination) }}"
+                             alt="{{ $destination->method->label() }} payment QR">
+                        <dl class="space-y-2 break-words text-sm">
+                            <div>
+                                <dt class="text-text-muted">Account name</dt>
+                                <dd class="font-semibold text-text">{{ $destination->account_name }}</dd>
                             </div>
-                        @endif
-                    </dl>
+                            <div>
+                                <dt class="text-text-muted">Account number</dt>
+                                <dd class="font-mono text-text">{{ $destination->account_number }}</dd>
+                            </div>
+                            @if ($destination->bank)
+                                <div>
+                                    <dt class="text-text-muted">Bank</dt>
+                                    <dd class="text-text">{{ $destination->bank }}</dd>
+                                </div>
+                            @endif
+                        </dl>
+                    </div>
 
-                    <form method="POST" action="{{ route('admin.payment-destinations.toggle', $destination) }}" class="mt-4 border-t border-border pt-4">
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="is_active" value="{{ $destination->is_active ? 0 : 1 }}">
+                    <details class="mt-4 border-t border-border pt-2" @if($errors->getBag($errorBag)->any()) open @endif>
+                        <summary class="cursor-pointer py-2 text-sm font-semibold text-primary">
+                            {{ $destination->is_active ? 'Disable account' : 'Reactivate account' }}
+                        </summary>
+                        <form method="POST" action="{{ route('admin.payment-destinations.toggle', $destination) }}" class="space-y-3 pt-1">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="is_active" value="{{ $destination->is_active ? 0 : 1 }}">
 
-                        @if ($destination->is_active)
-                            <p class="text-sm text-text">Disabling this account stops new proofs from being submitted against it. Past payments are unaffected.</p>
-                            <p class="admin-help">Add the replacement account above first, so guests are never left without a QR code to pay into.</p>
-                        @else
-                            <p class="text-sm text-text">Activating this account shows its QR code to guests submitting a deposit.</p>
-                            <label class="mt-3 flex items-start gap-2 text-sm text-text">
-                                <input type="checkbox" name="verified_account" value="1" required
-                                       class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary">
-                                <span>I checked the recipient in the payment app and these details are correct. <span class="text-danger" aria-hidden="true">*</span></span>
-                            </label>
-                        @endif
+                            @if ($destination->is_active)
+                                @if ($activeCount === 1)
+                                    <p class="text-sm font-semibold text-danger">This is the last active account. Guests will have no QR code for new deposits until another account is active.</p>
+                                @else
+                                    <p class="text-sm text-text-muted">Guests will stop seeing this QR for new deposits. Recorded payments keep their original account details.</p>
+                                @endif
+                            @else
+                                <label class="flex items-start gap-2 text-sm text-text">
+                                    <input type="checkbox" name="verified_account" value="1" required
+                                           @error('verified_account', $errorBag) aria-invalid="true" aria-describedby="activation-error-{{ $destination->id }}" @enderror
+                                           class="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary">
+                                    <span>I checked that the QR opens the correct resort account in the payment app.</span>
+                                </label>
+                                @error('verified_account', $errorBag)
+                                    <p id="activation-error-{{ $destination->id }}" class="text-sm text-danger">{{ $message }}</p>
+                                @enderror
+                            @endif
 
-                        <div class="mt-4">
-                            <x-admin.button type="submit" :variant="$destination->is_active ? 'danger' : 'primary'" class="w-full">
-                                {{ $destination->is_active ? 'Disable this account' : 'Activate this account' }}
+                            @error('is_active', $errorBag) <p class="text-sm text-danger">{{ $message }}</p> @enderror
+
+                            <x-admin.button type="submit" :variant="$destination->is_active ? 'danger' : 'primary'">
+                                {{ $destination->is_active ? 'Confirm disable' : 'Reactivate' }}
                             </x-admin.button>
-                        </div>
-                    </form>
+                        </form>
+                    </details>
                 </x-admin.panel>
             @endforeach
         </div>

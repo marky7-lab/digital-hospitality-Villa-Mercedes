@@ -683,3 +683,235 @@ body:has([data-unified-booking-workspace]) [data-support-chat] {
 .calendar-space {
     width: var(--calendar-space);
 }
+.date-picker-field {
+    position: relative;
+    min-width: 0;
+}
+
+.date-picker-trigger {
+    display: none;
+}
+
+.date-picker-enabled .date-picker-field > input[type="date"] {
+    width: 100%;
+    padding-inline-end: 3rem;
+}
+
+.date-picker-enabled .date-picker-field > input::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.date-picker-enabled .date-picker-trigger {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    color: theme('colors.primary.DEFAULT');
+}
+
+.date-picker-field:has(input:is(:disabled, [readonly])) .date-picker-trigger {
+    visibility: hidden;
+}
+
+.date-picker-dialog {
+    width: min(23rem, calc(100% - 1rem));
+    max-height: calc(100% - 1rem);
+    padding: 0;
+    border: 1px solid theme('colors.border');
+    border-radius: 1.25rem;
+    background: theme('colors.surface');
+    color: theme('colors.text.DEFAULT');
+    box-shadow: 0 24px 64px rgb(32 24 17 / 28%);
+}
+
+.date-picker-dialog:modal {
+    margin: auto;
+    overscroll-behavior: contain;
+}
+
+.date-picker-dialog::backdrop {
+    background: rgb(28 24 19 / 58%);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.date-picker-header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: 1.25rem 1rem 1rem;
+    background: theme('colors.primary.DEFAULT');
+    color: white;
+}
+
+.date-picker-header h1 {
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.date-picker-summary {
+    margin-top: .375rem;
+    font-size: clamp(1.5rem, 6vw, 2.15rem);
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.date-picker-dialog form {
+    padding: .625rem .5rem .75rem;
+}
+
+.date-picker-navigation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5.25rem 2.75rem 2.75rem;
+    gap: .25rem;
+    align-items: center;
+    margin: .25rem .25rem .5rem;
+}
+
+.date-picker-navigation :is(select, input),
+.date-picker-entry input {
+    min-width: 0;
+    min-height: 2.75rem;
+    border-color: theme('colors.border');
+    border-radius: .5rem;
+    font-size: 1rem;
+}
+
+.date-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    text-align: center;
+    align-items: center;
+}
+
+.date-picker-weekdays {
+    min-height: 2rem;
+    color: theme('colors.text.muted');
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.date-picker-dialog button {
+    min-height: 2.75rem;
+    border-radius: .625rem;
+}
+
+.date-picker-header button {
+    display: grid;
+    min-width: 2.75rem;
+    place-items: center;
+}
+
+.date-picker-header button[aria-pressed="true"],
+.date-picker-header button:hover {
+    background: rgb(255 255 255 / 15%);
+}
+
+.date-picker-navigation button {
+    font-size: 1.5rem;
+}
+
+.date-picker-grid button {
+    width: min(2.75rem, 100%);
+    justify-self: center;
+    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
+}
+
+.date-picker-grid button[aria-current="date"] {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.date-picker-grid button:hover:enabled,
+.date-picker-navigation button:hover:enabled {
+    background: theme('colors.primary.light');
+}
+
+.date-picker-grid button[aria-pressed="true"]:enabled,
+.date-picker-dialog .date-picker-confirm {
+    background: theme('colors.primary.DEFAULT');
+    color: white;
+}
+
+.date-picker-dialog button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.date-picker-dialog button:focus-visible,
+.date-picker-trigger:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+}
+
+.date-picker-grid button[aria-pressed="true"]:focus-visible {
+    outline-color: white;
+}
+
+.date-picker-entry {
+    padding: 1rem .5rem;
+}
+
+.date-picker-entry input {
+    display: block;
+    width: 100%;
+    margin-top: .375rem;
+}
+
+.date-picker-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin: .75rem .25rem 0;
+}
+
+.date-picker-actions button {
+    min-width: 4.25rem;
+    padding-inline: .875rem;
+    font-weight: 600;
+}
+
+.staff-activity-results {
+    container-type: inline-size;
+}
+
+.staff-activity-table {
+    display: none;
+}
+
+@container (min-width: 48rem) {
+    .staff-activity-table {
+        display: block;
+    }
+
+    .staff-activity-cards {
+        display: none;
+    }
+}
+
+.payment-detail-layout {
+    display: grid;
+    gap: 1.25rem;
+}
+
+@media (min-width: 64rem) {
+    .payment-detail-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(16rem, 29%);
+        grid-template-areas: "content sidebar";
+        align-items: start;
+    }
+
+    .payment-detail-content {
+        grid-area: content;
+    }
+
+    .payment-detail-sidebar {
+        grid-area: sidebar;
+        position: sticky;
+        inset-block-start: 6rem;
+    }
+}

@@ -3,11 +3,13 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\PaymentStatus;
+use App\Enums\ReservationSource;
 use App\Enums\ReservationStatus;
 use App\Enums\Role;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Support\ResortTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Tests\TestCase;
@@ -88,6 +90,39 @@ class AdminCustomerManagementTest extends TestCase
         $this->assertTrue($customers->contains('id', $this->customer->id));
     }
 
+    public function test_phone_search_accepts_spacing_and_country_code(): void
+    {
+        foreach (['0917 123 4567', '+63 (917) 123-4567'] as $number) {
+            $response = $this->actingAs($this->admin)->get(route('admin.customers.index', ['search' => $number]));
+
+            $response->assertOk()->assertSee($this->customer->email);
+        }
+    }
+
+    public function test_stay_dates_distinguish_confirmed_arrivals_from_completed_departures(): void
+    {
+        $now = ResortTime::databaseNow();
+        foreach ([
+            [ReservationStatus::Completed, -2, -1],
+            [ReservationStatus::Approved, 1, 2],
+            [ReservationStatus::Approved, 3, 4],
+            [ReservationStatus::Cancelled, 5, 6],
+        ] as [$status, $arrival, $departure]) {
+            Reservation::factory()->create([
+                'user_id' => $this->customer->id,
+                'status' => $status,
+                'check_in' => $now->copy()->addDays($arrival),
+                'check_out' => $now->copy()->addDays($departure),
+            ]);
+        }
+
+        $response = $this->actingAs($this->admin)->get(route('admin.customers.index'));
+        $response->assertOk();
+        $customer = $response->viewData('customers')->firstWhere('id', $this->customer->id);
+        $this->assertSame($now->copy()->addDay()->toDateTimeString(), $customer->next_confirmed_check_in);
+        $this->assertSame($now->copy()->subDay()->toDateTimeString(), $customer->last_completed_check_out);
+    }
+
     public function test_filter_has_reservations(): void
     {
         // Create a reservation for the test customer
@@ -127,6 +162,31 @@ class AdminCustomerManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('admin.customers.show', $this->customer->id));
         $response->assertStatus(200);
         $response->assertSee($this->customer->name);
+    }
+
+    public function test_walk_in_email_matches_are_shown_without_changing_ownership(): void
+    {
+        $walkIn = Reservation::factory()->create([
+            'user_id' => $this->admin->id,
+            'guest_email' => strtoupper($this->customer->email),
+            'reservation_source' => ReservationSource::WalkIn,
+        ]);
+        $otherCustomer = User::factory()->create();
+        $otherCustomer->assignRole(Role::Customer->value);
+        $ownedByAnother = Reservation::factory()->create([
+            'user_id' => $otherCustomer->id,
+            'guest_email' => $this->customer->email,
+            'reservation_source' => ReservationSource::WalkIn,
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.customers.show', $this->customer->id))
+            ->assertOk()
+            ->assertSee('Possible walk-in matches')
+            ->assertSee($walkIn->reservation_code)
+            ->assertSee('No reservations are linked to this account');
+        $matches = $response->viewData('possibleWalkIns')->getCollection();
+        $this->assertFalse($matches->contains('id', $ownedByAnother->id));
+        $this->assertEquals($this->admin->id, $walkIn->fresh()->user_id);
     }
 
     public function test_customer_information_renders(): void

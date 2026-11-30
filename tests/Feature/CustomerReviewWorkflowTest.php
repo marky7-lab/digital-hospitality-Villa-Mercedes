@@ -83,6 +83,11 @@ class CustomerReviewWorkflowTest extends TestCase
         $this->assertFalse($review->public_consent);
         $this->actingAs($this->admin)->patch(route('admin.reviews.update', $review), ['action' => 'publish'])->assertRedirect()->assertSessionHasErrors('action');
         $this->assertFalse($review->fresh()->is_published);
+        $this->get(route('admin.reviews.index', ['status' => 'pending']))
+            ->assertOk()->assertSee('No reviews in this view');
+        $this->get(route('admin.reviews.index', ['status' => 'private']))
+            ->assertOk()->assertSee('Rating only. No written comment.')
+            ->assertDontSee('Publish review');
     }
 
     public function test_one_review_is_editable_until_moderation_and_low_rating_can_be_published(): void
@@ -93,19 +98,23 @@ class CustomerReviewWorkflowTest extends TestCase
         $this->assertDatabaseCount('guest_reviews', 1);
         $review = GuestReview::firstOrFail();
         $this->get(route('reviews'))->assertDontSee('The room needed more cleaning.');
-        $this->actingAs($this->admin)->get(route('admin.reviews.index'))
+        $this->actingAs($this->admin)->get(route('admin.reviews.index', ['status' => 'pending']))
             ->assertOk()
             ->assertSee('The room needed more cleaning.')
             ->assertDontSee('Mark reviewed privately');
         $this->patch(route('admin.reviews.update', $review), ['action' => 'publish', 'rating' => 5, 'body' => 'Changed by admin'])->assertSessionHas('success');
         $this->assertSame(1, $review->fresh()->rating);
         $this->assertSame('The room needed more cleaning.', $review->fresh()->body);
+        $this->get(route('admin.reviews.index', ['status' => 'published']))
+            ->assertOk()->assertSee('The room needed more cleaning.')->assertSee('Unpublish review');
         $this->get(route('reviews'))->assertOk()->assertSee('The room needed more cleaning.')->assertSee('Maria S.')->assertDontSee($this->reservation->reservation_code);
         $this->actingAs($this->customer)->post(route('customer.reviews.store', $this->reservation), ['rating' => 5, 'public_consent' => 1])->assertStatus(409);
         $this->actingAs($this->admin)->patch(route('admin.reviews.update', $review), ['action' => 'private'])->assertRedirect()->assertSessionHasErrors('action');
         $this->assertTrue($review->fresh()->is_published);
         $this->patch(route('admin.reviews.update', $review), ['action' => 'unpublish', 'reason' => 'Customer requested privacy.'])->assertSessionHas('success');
         $this->get(route('reviews'))->assertDontSee('The room needed more cleaning.');
+        $this->get(route('admin.reviews.index', ['status' => 'unpublished']))
+            ->assertOk()->assertSee('Customer requested privacy.')->assertSee('Republish review');
     }
 
     public function test_published_legacy_review_stays_visible_when_unpublish_reason_is_missing(): void

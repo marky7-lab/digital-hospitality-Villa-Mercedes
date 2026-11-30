@@ -40,7 +40,9 @@ class CustomerManagementService
     {
         $this->authorizeAdmin($actor);
 
-        $customer = User::with('reservations.payments')->findOrFail($customerId);
+        $customer = User::role(Role::Customer->value)
+            ->with('reservations.facility', 'reservations.payments')
+            ->findOrFail($customerId);
         
         // Security assurance: explicitly prevent password and token exposure
         $customer->makeHidden(['password', 'remember_token']);

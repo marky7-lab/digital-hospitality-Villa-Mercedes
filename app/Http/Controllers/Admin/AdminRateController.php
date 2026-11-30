@@ -60,13 +60,13 @@ class AdminRateController extends Controller
             });
         }
 
-        $rates = $query->orderBy('facility_id')->orderBy('type')->paginate(20);
+        $rates = $query->orderBy('facility_id')->orderBy('type')->orderBy('id')->paginate(20);
 
         if (LiveFilter::wantsPartial($request)) {
             return view('admin.rates.partials.results', compact('rates'));
         }
 
-        $facilities = Facility::with('facilityType')->where('is_active', true)->orderBy('name')->get();
+        $facilities = Facility::withTrashed()->orderBy('name')->get(['id', 'name', 'deleted_at']);
         $facilityTypes = FacilityType::where('is_active', true)->get();
 
         return view('admin.rates.index', compact('rates', 'facilities', 'facilityTypes'));
@@ -90,24 +90,30 @@ class AdminRateController extends Controller
     public function edit(Rate $rate): View
     {
         $rate->load('facility.facilityType');
-        $facilities = Facility::with('facilityType')->where('is_active', true)->orderBy('name')->get();
+        abort_if($rate->facility->trashed(), 404);
 
-        return view('admin.rates.edit', compact('rate', 'facilities'));
+        return view('admin.rates.edit', compact('rate'));
     }
 
-    public function store(SaveRateRequest $request, Facility $facility): RedirectResponse
+    public function store(SaveRateRequest $request, ?Facility $facility = null): RedirectResponse
     {
         $data = $request->validated();
+        $facility ??= Facility::findOrFail($data['facility_id']);
         $data['facility_id'] = $facility->id;
         $data['type'] = RateType::from($data['type']);
 
         try {
-            $this->service->createRate($request->user(), $data);
+            $rate = $this->service->createRate($request->user(), $data);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('admin.facilities.show', $facility)
+        $fromRatesPage = $request->routeIs('admin.rates.store-selected');
+
+        return redirect()->route(
+            $fromRatesPage ? 'admin.rates.show' : 'admin.facilities.show',
+            $fromRatesPage ? $rate : $facility,
+        )
             ->with('success', 'Rate added.');
     }
 
@@ -128,7 +134,11 @@ class AdminRateController extends Controller
 
     public function activate(Request $request, Rate $rate): RedirectResponse
     {
-        $this->service->activateRate($request->user(), $rate);
+        try {
+            $this->service->activateRate($request->user(), $rate);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()
             ->with('success', "Rate '{$rate->name}' activated.");
@@ -136,6 +146,7 @@ class AdminRateController extends Controller
 
     public function deactivate(Request $request, Rate $rate): RedirectResponse
     {
+        abort_if($rate->facility->trashed(), 404);
         $this->service->deactivateRate($request->user(), $rate);
 
         return redirect()->back()

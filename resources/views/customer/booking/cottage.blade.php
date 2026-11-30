@@ -36,7 +36,9 @@
                     <div class="mt-5 grid gap-5 sm:grid-cols-2">
                         <div>
                             <x-input-label for="visit_date" value="Visit date" />
-                            <x-text-input id="visit_date" type="date" x-model="visitDate" @change="available = false" min="{{ now()->toDateString() }}" class="mt-2 block w-full" required />
+                            <x-date-picker>
+                                <x-text-input id="visit_date" type="date" x-model="visitDate" @change="available = false" min="{{ now()->toDateString() }}" class="mt-2 block w-full" required />
+                            </x-date-picker>
                         </div>
                         <div>
                             <x-input-label for="swimming_session_id" value="Swimming session" />

@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Enums\RateType;
 use App\Enums\Role;
 use App\Exceptions\Admin\UnauthorizedAdminActionException;
+use App\Models\Facility;
 use App\Models\Rate;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -33,26 +34,19 @@ class RateManagementService
             throw new InvalidArgumentException('Rate amount must be greater than zero.');
         }
 
-        if (isset($data['type']) && $data['type'] === RateType::Seasonal) {
-            if (empty($data['effective_from']) || empty($data['effective_until'])) {
-                throw new InvalidArgumentException('Seasonal rates require both effective_from and effective_until dates.');
-            }
-            if ($data['effective_until'] < $data['effective_from']) {
-                throw new InvalidArgumentException('Effective until date must be on or after effective from date.');
-            }
-        }
-
         return DB::transaction(function () use ($actor, $data) {
+            Facility::query()->lockForUpdate()->findOrFail($data['facility_id']);
             $rate = new Rate();
             $rate->facility_id = $data['facility_id'];
             $rate->name = $data['name'];
             $rate->type = $data['type'] ?? RateType::Base;
             $rate->amount = number_format((float) $data['amount'], 2, '.', '');
             $rate->unit = $data['unit'] ?? 'per_night';
-            $rate->effective_from = $data['effective_from'] ?? null;
-            $rate->effective_until = $data['effective_until'] ?? null;
+            $rate->effective_from = $rate->type === RateType::Seasonal ? ($data['effective_from'] ?? null) : null;
+            $rate->effective_until = $rate->type === RateType::Seasonal ? ($data['effective_until'] ?? null) : null;
             $rate->is_active = $data['is_active'] ?? true;
-            
+
+            $this->validateSeasonalRate($rate);
             $rate->save();
 
             activity()
@@ -76,22 +70,9 @@ class RateManagementService
             throw new InvalidArgumentException('Rate amount must be greater than zero.');
         }
 
-        if (isset($data['effective_from']) || isset($data['effective_until'])) {
-            $from = $data['effective_from'] ?? $rate->effective_from;
-            $until = $data['effective_until'] ?? $rate->effective_until;
-            $type = $data['type'] ?? $rate->type;
-
-            if ($type === RateType::Seasonal) {
-                if (!$from || !$until) {
-                    throw new InvalidArgumentException('Seasonal rates require both effective_from and effective_until dates.');
-                }
-                if ($until < $from) {
-                    throw new InvalidArgumentException('Effective until date must be on or after effective from date.');
-                }
-            }
-        }
-
         return DB::transaction(function () use ($actor, $rate, $data) {
+            Facility::query()->lockForUpdate()->findOrFail($rate->facility_id);
+            $rate = Rate::query()->lockForUpdate()->findOrFail($rate->id);
             if (array_key_exists('name', $data)) {
                 $rate->name = $data['name'];
             }
@@ -114,6 +95,12 @@ class RateManagementService
                 $rate->is_active = $data['is_active'];
             }
 
+            if ($rate->type !== RateType::Seasonal) {
+                $rate->effective_from = null;
+                $rate->effective_until = null;
+            }
+
+            $this->validateSeasonalRate($rate);
             $rate->save();
 
             activity()
@@ -133,16 +120,21 @@ class RateManagementService
     {
         $this->authorizeAdmin($actor);
 
-        $rate->is_active = true;
-        $rate->save();
+        return DB::transaction(function () use ($actor, $rate) {
+            Facility::query()->lockForUpdate()->findOrFail($rate->facility_id);
+            $rate = Rate::query()->lockForUpdate()->findOrFail($rate->id);
+            $rate->is_active = true;
+            $this->validateSeasonalRate($rate);
+            $rate->save();
 
-        activity()
-            ->causedBy($actor)
-            ->performedOn($rate)
-            ->event('rate_activated')
-            ->log("Rate '{$rate->name}' was activated.");
+            activity()
+                ->causedBy($actor)
+                ->performedOn($rate)
+                ->event('rate_activated')
+                ->log("Rate '{$rate->name}' was activated.");
 
-        return $rate;
+            return $rate;
+        });
     }
 
     /**
@@ -162,5 +154,35 @@ class RateManagementService
             ->log("Rate '{$rate->name}' was deactivated.");
 
         return $rate;
+    }
+
+    private function validateSeasonalRate(Rate $rate): void
+    {
+        if ($rate->type !== RateType::Seasonal) {
+            return;
+        }
+
+        if (! $rate->effective_from || ! $rate->effective_until || $rate->effective_until->lt($rate->effective_from)) {
+            throw new InvalidArgumentException('Enter both seasonal dates. The end date must be on or after the start date.');
+        }
+
+        if (! $rate->is_active) {
+            return;
+        }
+
+        // Pricing treats the end date as inclusive and legacy null dates as open-ended.
+        $overlap = Rate::query()
+            ->where('facility_id', $rate->facility_id)
+            ->where('type', RateType::Seasonal)
+            ->where('is_active', true)
+            ->when($rate->exists, fn ($rates) => $rates->whereKeyNot($rate->id))
+            ->where(fn ($rates) => $rates->whereNull('effective_from')->orWhereDate('effective_from', '<=', $rate->effective_until->toDateString()))
+            ->where(fn ($rates) => $rates->whereNull('effective_until')->orWhereDate('effective_until', '>=', $rate->effective_from->toDateString()))
+            ->lockForUpdate()
+            ->first();
+
+        if ($overlap) {
+            throw new InvalidArgumentException("These dates overlap with the enabled seasonal rate “{$overlap->name}”. Choose different dates or disable one rate.");
+        }
     }
 }

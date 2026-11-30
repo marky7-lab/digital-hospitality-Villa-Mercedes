@@ -124,6 +124,25 @@ class CustomerBookingFlowTest extends TestCase
             ->assertDontSee('Taken from your account');
     }
 
+    public function test_single_hall_quote_and_submission_report_invalid_guest_count_without_child_warning(): void
+    {
+        $hall = $this->createFacility(FacilityTypeEnum::FunctionHall->value);
+        $payload = ['facility_id' => $hall->id, 'guestCount' => 'e2', 'children_count' => 0];
+
+        $this->postJson(route('facilities.availability.calculate', $hall), $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('guestCount')
+            ->assertJsonMissingValidationErrors('children_count')
+            ->assertSee('Enter the number of guests as a whole number.');
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('customer.reservations.store'), $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('guestCount')
+            ->assertJsonMissingValidationErrors('children_count')
+            ->assertSee('Enter the number of guests as a whole number.');
+    }
+
     public function test_online_booking_uses_account_gender_instead_of_submitted_value(): void
     {
         $customer = User::factory()->create([

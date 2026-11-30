@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\GalleryImage;
 use App\Models\PagePhoto;
+use App\Models\ResortPool;
 use App\Services\PublicImageOptimizer;
 use App\Support\PublicHomeCache;
 use Illuminate\Console\Command;
@@ -12,15 +13,15 @@ class OptimizePublicImages extends Command
 {
     protected $signature = 'public-images:optimize {--force : Re-encode images already stored as WebP}';
 
-    protected $description = 'Create display-sized WebP copies for public facility and gallery photos';
+    protected $description = 'Create display-sized WebP copies for public facility, gallery, and pool photos';
 
     public function handle(PublicImageOptimizer $imageOptimizer): int
     {
         $updated = 0;
         $skipped = 0;
 
-        foreach ([GalleryImage::class, PagePhoto::class] as $modelClass) {
-            $modelClass::query()->orderBy('id')->each(function ($image) use ($imageOptimizer, &$updated, &$skipped): void {
+        foreach ([GalleryImage::class, PagePhoto::class, ResortPool::class] as $modelClass) {
+            $modelClass::query()->whereNotNull('image_path')->orderBy('id')->each(function ($image) use ($imageOptimizer, &$updated, &$skipped): void {
                 if (! $this->option('force') && str_ends_with(strtolower($image->image_path), '.webp')) {
                     $skipped++;
 

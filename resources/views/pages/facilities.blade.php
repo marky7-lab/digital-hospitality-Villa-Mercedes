@@ -60,11 +60,11 @@
         };
         $listingHero = match ($listingType) {
             'cottages' => [
-                'src' => asset('images/rooms-and-cottages.jpg'),
+                'src' => asset('images/rooms-and-cottages.webp'),
                 'alt' => 'Wooden guest cottages at Villa Mercedes with peaked roofs along a garden path',
             ],
             default => [
-                'src' => asset('images/resort-package.jpg'),
+                'src' => asset('images/resort-package.webp'),
                 'alt' => 'Evening pool deck at Villa Mercedes with lounge chairs, rattan seating, and lit umbrellas',
             ],
         };
@@ -74,14 +74,11 @@
             ? \App\Support\ListingInclusives::for($listingType, $facilities)
             : [];
         $breadcrumbCurrent = $isServicesHero ? 'Services' : $title;
-        $listingHeroAttr = isset($listingHero['src'])
-            ? 'style="background-image: url(\''.e($listingHero['src']).'\')"'
-            : '';
     @endphp
 
-    <section class="listing-hero" {!! $listingHeroAttr !!}>
+    <section class="listing-hero">
         @if($listingHero)
-            <span class="sr-only">{{ $listingHero['alt'] }}</span>
+            <img src="{{ $listingHero['src'] }}" alt="{{ $listingHero['alt'] }}" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover object-[62%_center]">
         @endif
         <div class="listing-hero-shade" aria-hidden="true"></div>
 
@@ -194,7 +191,7 @@
                         @foreach($pools as $pool)
                             <article class="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
                                 @if($pool->imageUrl())
-                                    <img src="{{ $pool->imageUrl() }}" alt="{{ $pool->name }}" class="h-48 w-full object-cover">
+                                    <img src="{{ $pool->imageUrl() }}" alt="{{ $pool->name }}" loading="lazy" decoding="async" class="h-48 w-full object-cover">
                                 @endif
                                 <div class="p-6">
                                     <div class="flex items-start justify-between gap-3">

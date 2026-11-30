@@ -6,6 +6,8 @@ enum PagePhotoCollection: string
 {
     case Gallery = 'gallery';
 
+    public const MAX_UPLOAD_BATCH = 12;
+
     public function label(): string
     {
         return match ($this) {

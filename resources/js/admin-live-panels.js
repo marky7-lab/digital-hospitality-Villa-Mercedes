@@ -115,6 +115,14 @@ const bindLivePanel = (root) => {
             badge.textContent = incoming.dataset.panelCount;
         }
 
+        const indicator = root.querySelector('[data-panel-indicator]');
+        if (indicator && incoming.dataset.panelCount !== undefined) {
+            const count = Number(incoming.dataset.panelCount);
+            indicator.hidden = count === 0;
+            indicator.textContent = count > 99 ? '99+' : String(count);
+            indicator.closest('button').setAttribute('aria-label', count ? `Notifications, ${count} unread` : 'Notifications');
+        }
+
         if (summary && incoming.dataset.panelSummary !== undefined) {
             summary.textContent = incoming.dataset.panelSummary;
         }
@@ -177,6 +185,10 @@ const bindLivePanel = (root) => {
             if (incoming.dataset.panelSignature === body.dataset.panelSignature) {
                 say(statusText({ newCount: newSinceOpened, noun }));
 
+                return;
+            }
+
+            if (root.hasAttribute('data-live-panel-preserve-focus') && body.contains(document.activeElement)) {
                 return;
             }
 

@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Support\LayoutBadges;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
@@ -90,6 +91,27 @@ class AdminNotificationTest extends TestCase
         $this->assertNotNull($notification->fresh()->read_at);
     }
 
+    public function test_unread_panel_refreshes_without_using_cached_badges(): void
+    {
+        $this->assertSame(0, LayoutBadges::unreadNotifications($this->admin)['count']);
+
+        $notification = $this->createNotification($this->admin);
+        $this->createNotification($this->otherAdmin, ['message' => 'Another administrator’s notification.']);
+
+        $this->actingAs($this->admin)->get(route('admin.notifications.unread'))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('data-panel-count="1"', false)
+            ->assertSee(route('admin.notifications.open', $notification->id), false)
+            ->assertDontSee('Another administrator’s notification.');
+
+        $notification->markAsRead();
+
+        $this->get(route('admin.notifications.unread'))
+            ->assertOk()
+            ->assertSee('data-panel-count="0"', false);
+    }
+
     public function test_opening_a_payment_notification_opens_the_payment(): void
     {
         $payment = Payment::factory()->create();
@@ -136,6 +158,9 @@ class AdminNotificationTest extends TestCase
 
         $this->actingAs($customer)
             ->get(route('admin.notifications.index'))
+            ->assertRedirect(route('admin.login'));
+
+        $this->get(route('admin.notifications.unread'))
             ->assertRedirect(route('admin.login'));
     }
 }

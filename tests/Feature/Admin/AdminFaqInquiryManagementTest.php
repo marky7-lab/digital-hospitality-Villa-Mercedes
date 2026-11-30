@@ -120,10 +120,11 @@ class AdminFaqInquiryManagementTest extends TestCase
             'question' => 'Can I bring pets?',
             'answer' => 'No pets allowed.',
             'sort_order' => 2,
+            'is_active' => 0,
         ]);
 
         $response->assertRedirect();
-        $this->assertDatabaseHas('faqs', ['question' => 'Can I bring pets?']);
+        $this->assertDatabaseHas('faqs', ['question' => 'Can I bring pets?', 'is_active' => false]);
     }
 
     public function test_admin_can_update_faq(): void
@@ -157,6 +158,21 @@ class AdminFaqInquiryManagementTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['faq_category_id', 'question', 'answer']);
+    }
+
+    public function test_invalid_edit_reopens_the_correct_faq_and_retains_the_answer(): void
+    {
+        $index = route('admin.faqs.index');
+        $this->actingAs($this->admin)->from($index)->put(route('admin.faqs.update', $this->faq), [
+            'faq_category_id' => $this->faq->faq_category_id,
+            'question' => '',
+            'answer' => 'Unsaved answer text.',
+            'sort_order' => 0,
+        ])->assertSessionHasErrorsIn('faq'.$this->faq->id, 'question');
+
+        $this->get($index)->assertOk()
+            ->assertSee('Unsaved answer text.')
+            ->assertSee('aria-describedby="faq-'.$this->faq->id.'-question-error"', false);
     }
 
 }

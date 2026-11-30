@@ -31,12 +31,16 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
             <x-input-label :for="$prefix.'-date'" :value="$facility->isFunctionHall() ? 'Event date' : 'Check in date'" />
-            <x-text-input :id="$prefix.'-date'" type="date" x-model="visitDate" @change="sync()" :min="$policy['today']" required class="mt-2 block w-full min-h-11" />
+            <x-date-picker>
+                <x-text-input :id="$prefix.'-date'" type="date" x-model="visitDate" @change="sync()" :min="$policy['today']" required class="mt-2 block w-full min-h-11" />
+            </x-date-picker>
         </div>
         @if($policy['overnight'])
             <div @if($mode === 'room') x-show="!sameDay" @endif>
                 <x-input-label :for="$prefix.'-departure'" value="Check out date" />
-                <x-text-input x-bind:disabled="sameDay" :id="$prefix.'-departure'" type="date" x-model="departureDate" @change="sync()" x-bind:min="visitDate" required class="mt-2 block w-full min-h-11" />
+                <x-date-picker>
+                    <x-text-input x-bind:disabled="sameDay" :id="$prefix.'-departure'" type="date" x-model="departureDate" @change="sync()" x-bind:min="visitDate" required class="mt-2 block w-full min-h-11" />
+                </x-date-picker>
             </div>
         @endif
         @if($mode === 'opal')

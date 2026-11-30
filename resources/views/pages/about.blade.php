@@ -54,7 +54,7 @@
         <section class="grid lg:grid-cols-2 gap-12 items-center">
             <div class="relative">
                 <img
-                    src="{{ asset('images/hero-villa-mercedes.jpg') }}"
+                    src="{{ asset('images/hero-villa-mercedes.webp') }}"
                     alt="Villa Mercedes Nature Farm &amp; Resort grounds in Ilagan"
                     loading="lazy"
                     decoding="async"

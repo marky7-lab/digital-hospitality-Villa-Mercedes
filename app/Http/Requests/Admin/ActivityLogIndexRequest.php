@@ -19,6 +19,7 @@ class ActivityLogIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'search' => ['nullable', 'string', 'max:120'],
             'staff_id' => ['nullable', 'integer', 'exists:users,id'],
             'action_type' => ['nullable', Rule::enum(ActivityActionType::class)],
             'date_from' => ['nullable', 'date'],

@@ -14,6 +14,11 @@ return [
     'instagram_url' => 'https://www.instagram.com/villamercedesresort/',
     'instagram_label' => 'Villa Mercedes on Instagram',
 
+    'legal' => [
+        'terms_updated_on' => 'November 28, 2026',
+        'privacy_updated_on' => 'November 28, 2026',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Resort clock

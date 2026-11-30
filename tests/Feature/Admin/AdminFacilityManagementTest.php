@@ -73,6 +73,22 @@ class AdminFacilityManagementTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_public_listing_filter_distinguishes_inventory_only_and_inactive_facilities(): void
+    {
+        $visible = Facility::factory()->create(['name' => 'Listing test visible', 'is_active' => true, 'is_listed' => true]);
+        $inventory = Facility::factory()->create(['name' => 'Listing test inventory', 'is_active' => true, 'is_listed' => false]);
+        $inactive = Facility::factory()->create(['name' => 'Listing test inactive', 'is_active' => false, 'is_listed' => true]);
+
+        foreach ([1 => [$visible->id], 0 => [$inventory->id, $inactive->id]] as $listing => $expectedIds) {
+            $response = $this->actingAs($this->admin)->get(route('admin.facilities.index', [
+                'listing' => $listing,
+                'search' => 'Listing test',
+            ]));
+            $response->assertOk();
+            $this->assertEqualsCanonicalizing($expectedIds, $response->viewData('facilities')->pluck('id')->all());
+        }
+    }
+
     // --- Facility Creation ---
 
     public function test_admin_can_view_create_facility_form(): void
@@ -139,6 +155,31 @@ class AdminFacilityManagementTest extends TestCase
         $this->assertEquals(15, $facility->max_capacity);
     }
 
+    public function test_admin_can_save_a_cottage_without_capacity_and_change_its_listing(): void
+    {
+        $cottageType = FacilityTypeModel::where('slug', FacilityType::Cottage->value)->firstOrFail();
+        $data = ['name' => 'Capacity-free test cottage', 'base_capacity' => '', 'max_capacity' => '', 'is_listed' => '0'];
+
+        $this->actingAs($this->admin)->post(route('admin.facilities.store'), $data + [
+            'facility_type_id' => $cottageType->id,
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $cottage = Facility::where('name', $data['name'])->firstOrFail();
+        $this->assertNull($cottage->effectiveMaxCapacity());
+        $this->assertTrue($cottage->is_active);
+        $this->assertFalse($cottage->is_listed);
+
+        $this->put(route('admin.facilities.update', $cottage), array_replace($data, [
+            'base_capacity' => 8,
+        ]))->assertSessionHasErrors('max_capacity');
+
+        $this->put(route('admin.facilities.update', $cottage), array_replace($data, [
+            'is_listed' => '1',
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertTrue($cottage->fresh()->is_listed);
+        $this->assertNull($cottage->fresh()->effectiveMaxCapacity());
+    }
+
     public function test_confirm_action_does_not_create_nested_forms(): void
     {
         $html = Blade::render(<<<'HTML'
@@ -190,6 +231,10 @@ class AdminFacilityManagementTest extends TestCase
         $response->assertSessionHas('success');
 
         $this->assertCount(count($amenities), $facility->fresh()->amenities()->get());
+
+        $this->post(route('admin.facilities.amenities', $facility))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertCount(0, $facility->fresh()->amenities);
     }
 
     // --- Package Component Management ---

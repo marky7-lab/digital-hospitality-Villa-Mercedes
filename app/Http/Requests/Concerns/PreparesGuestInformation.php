@@ -30,13 +30,13 @@ trait PreparesGuestInformation
     {
         $maxCapacity = $this->guestMaxCapacity();
         $normalized = GuestInformation::mergeNormalizedInput($this->all());
+        $guestCount = $this->input('guestCount', 1);
+        $wholeGuestCount = filter_var($guestCount, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
         $this->merge([
             ...$normalized,
-            'guestCount' => GuestInformation::syncGuestCount(
-                (int) $this->input('guestCount', 1),
-                $normalized['other_guest_names'] ?? [],
-                $maxCapacity
+            'guestCount' => $wholeGuestCount === false ? $guestCount : GuestInformation::syncGuestCount(
+                $wholeGuestCount, $normalized['other_guest_names'] ?? [], $maxCapacity,
             ),
         ]);
     }
